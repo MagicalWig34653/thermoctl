@@ -17,7 +17,7 @@
 module-path = "thermoctl/domain/emergency_actuator_plan.py"
 timeout = 30.0
 excluded-modules = []
-test-command = ".venv/bin/python -m pytest --no-cov -q -x -p no:cacheprovider tests/test_emergency_actuator_plan.py tests/test_emergency_display.py tests/test_shadow_run_sensor_failure.py tests/test_publishing_notbetrieb_versand.py"
+test-command = ".venv/bin/python -m pytest --no-cov -q -x -p no:cacheprovider tests/test_emergency_actuator_plan.py tests/test_emergency_display.py tests/test_shadow_run_sensor_failure.py tests/test_publishing_emergency_dispatch.py"
 
 [cosmic-ray.distributor]
 name = "local"

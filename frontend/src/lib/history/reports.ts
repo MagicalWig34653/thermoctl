@@ -1,6 +1,8 @@
 // Darstellungslogik für Heizzeit, Verschleiß und Ereignisse (ohne Svelte).
 
 import { ApiError } from '../api';
+import { decimalComma } from '../rooms/decimal';
+import { formatInstant } from '../rooms/logic';
 import type { RevertConflict } from './types';
 
 /** `{ a: '1', b: '' , c: undefined }` wird zu `?a=1`; leere Werte entfallen. */
@@ -134,4 +136,40 @@ export function wearLabel(level: string): { label: string; tone: 'ok' | 'warn' |
     default:
       return { label: level || '—', tone: 'warn' };
   }
+}
+
+/** Plain names for the change log codes; the server sends the codes. */
+const CHANGE_TYPE_LABELS: Record<string, string> = {
+  control_parameter: 'Regelwerte',
+  schedule_point: 'Zeitplan',
+  override: 'Übersteuerung',
+  boost: 'Vorgezogene Schaltung',
+  vacation: 'Urlaub',
+  sensor_failure_defaults: 'Fühlerausfall (Vorgaben)',
+  sensor_failure_policy: 'Fühlerausfall (Raum)',
+  fault_notifications: 'Störungsmeldungen',
+  override_cancel: 'Übersteuerung beendet',
+  vacation_cancel: 'Urlaub beendet',
+  force_dry_run: 'Nur zur Probe',
+};
+
+export const changeTypeLabel = (code: string): string => CHANGE_TYPE_LABELS[code] ?? 'Sonstiges';
+
+/** Stored summaries write temperatures with a dot; shown with a decimal comma, old entries too. */
+export const temperatureCommas = (text: string): string => text.replace(/(\d)\.(\d+) °C/g, '$1,$2 °C');
+
+const FIELD_LABELS: Record<string, string> = {
+  cancelled_at: 'Beendet am',
+  starts_at: 'Beginn',
+  ends_at: 'Ende',
+  temperature_c: 'Temperatur (°C)',
+  setback_temperature_c: 'Absenktemperatur (°C)',
+};
+
+export const fieldLabel = (field: string): string => FIELD_LABELS[field] ?? field;
+
+export function fieldValue(value: string | null, timeZone: string): string {
+  if (value === null) return '—';
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) return formatInstant(value, timeZone);
+  return /^-?\d+\.\d+$/.test(value) ? decimalComma(value) : value;
 }

@@ -573,6 +573,8 @@ def set_active(
     user = _user_or_404(session, user_id)
     if not body.active:
         _not_self(principal, user, "deaktivieren")
+    # Both directions, like password and group: locking ends the account's access for good,
+    # unlocking gives it back.
     _within_own_rights(session, principal, _assigned_grants(session, user))
     try:
         with serialized_change(session):

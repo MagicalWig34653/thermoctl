@@ -140,9 +140,9 @@ export function createScheduleClient(api: Api) {
     endAbsence: () => api.post<AbsenceState>('/ui-api/absence/end'),
 
     modes: () => api.get<Modes>('/ui-api/modes'),
-    addMode: (body: Pick<ModeAdmin, 'code' | 'name' | 'sort_order'>) =>
+    addMode: (body: Pick<ModeAdmin, 'name' | 'sort_order'>) =>
       api.post<Modes>('/ui-api/modes', body),
-    renameMode: (id: number, body: Pick<ModeAdmin, 'code' | 'name' | 'sort_order'>) =>
+    renameMode: (id: number, body: Pick<ModeAdmin, 'name' | 'sort_order'>) =>
       api.put<Modes>(`/ui-api/modes/${id}`, body),
     removeMode: (id: number) => api.delete<Modes>(`/ui-api/modes/${id}`),
   };

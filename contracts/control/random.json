@@ -7540,7 +7540,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt startet: Aus-Phase für 3226 s, Taktquelle Außenkennlinie, Außentemperatur -1,9 °C (brauchbar). Takt: 1511 s Ein / 3226 s Aus.",
+            "reason": "Notbetriebstakt startet: Aus-Phase für 3226 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -1,9 °C (brauchbar). Takt: 1511 Sekunden Ein / 3226 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -7556,7 +7556,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3226 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1511 s Ein / 3226 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3226 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1511 Sekunden Ein / 3226 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7572,7 +7572,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3322 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -7588,7 +7588,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur -1,1 °C (unbrauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -1,1 °C (unbrauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7604,7 +7604,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur -2,3 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -2,3 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7620,7 +7620,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur -0,6 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -0,6 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7636,7 +7636,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur -2,5 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -2,5 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7652,7 +7652,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur -0,7 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -0,7 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7668,7 +7668,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur -1,1 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -1,1 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7684,7 +7684,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7700,7 +7700,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7716,7 +7716,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7732,7 +7732,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7748,7 +7748,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur -1,3 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -1,3 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7764,7 +7764,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3226 s, Taktquelle Außenkennlinie, Außentemperatur -1,1 °C (brauchbar). Takt: 1511 s Ein / 3226 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3226 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -1,1 °C (brauchbar). Takt: 1511 Sekunden Ein / 3226 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -7780,7 +7780,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3226 s, Taktquelle Außenkennlinie, Außentemperatur 0,5 °C (brauchbar). Takt: 1511 s Ein / 3226 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3226 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 0,5 °C (brauchbar). Takt: 1511 Sekunden Ein / 3226 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7796,7 +7796,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3219 s, Taktquelle Außenkennlinie, Außentemperatur 2,4 °C (brauchbar). Takt: 1477 s Ein / 3219 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3219 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 2,4 °C (brauchbar). Takt: 1477 Sekunden Ein / 3219 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -7812,7 +7812,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 s, Taktquelle Außenkennlinie, Außentemperatur 3,9 °C (brauchbar). Takt: 1477 s Ein / 3219 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 3,9 °C (brauchbar). Takt: 1477 Sekunden Ein / 3219 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7828,7 +7828,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 s, Taktquelle Außenkennlinie, Außentemperatur 2,0 °C (brauchbar). Takt: 1477 s Ein / 3219 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 2,0 °C (brauchbar). Takt: 1477 Sekunden Ein / 3219 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7844,7 +7844,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 s, Taktquelle Außenkennlinie, Außentemperatur 2,8 °C (brauchbar). Takt: 1477 s Ein / 3219 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 2,8 °C (brauchbar). Takt: 1477 Sekunden Ein / 3219 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7860,7 +7860,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 s, Taktquelle Außenkennlinie, Außentemperatur 4,0 °C (unbrauchbar). Takt: 1477 s Ein / 3219 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3219 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 4,0 °C (unbrauchbar). Takt: 1477 Sekunden Ein / 3219 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7876,7 +7876,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3186 s, Taktquelle Außenkennlinie, Außentemperatur 4,8 °C (brauchbar). Takt: 1316 s Ein / 3186 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3186 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 4,8 °C (brauchbar). Takt: 1316 Sekunden Ein / 3186 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -7892,7 +7892,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3186 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1316 s Ein / 3186 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3186 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1316 Sekunden Ein / 3186 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7908,7 +7908,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur 5,4 °C (unbrauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 5,4 °C (unbrauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -7924,7 +7924,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur 4,4 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 4,4 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7940,7 +7940,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3164 s, Taktquelle Außenkennlinie, Außentemperatur 6,3 °C (brauchbar). Takt: 1208 s Ein / 3164 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3164 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 6,3 °C (brauchbar). Takt: 1208 Sekunden Ein / 3164 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -7956,7 +7956,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3164 s, Taktquelle Außenkennlinie, Außentemperatur 5,0 °C (brauchbar). Takt: 1208 s Ein / 3164 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3164 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 5,0 °C (brauchbar). Takt: 1208 Sekunden Ein / 3164 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -7972,7 +7972,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3322 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -7988,7 +7988,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 s, Taktquelle Festtakt, Außentemperatur 6,8 °C (brauchbar). Takt: 1788 s Ein / 3322 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3322 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 6,8 °C (brauchbar). Takt: 1788 Sekunden Ein / 3322 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8004,7 +8004,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 6,8 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 6,8 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -8020,7 +8020,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 6,2 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 6,2 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8036,7 +8036,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 5,4 °C (unbrauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 5,4 °C (unbrauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8052,7 +8052,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 6,3 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 6,3 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8068,7 +8068,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 7,5 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 7,5 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8084,7 +8084,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 7,7 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 7,7 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8100,7 +8100,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8116,7 +8116,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 7,6 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 7,6 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8132,7 +8132,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 6,3 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 6,3 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8148,7 +8148,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, Außentemperatur 7,7 °C (brauchbar). Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 7,7 °C (brauchbar). Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -8164,7 +8164,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1179 s Ein / 3158 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3158 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 1179 Sekunden Ein / 3158 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9410,7 +9410,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt startet: Aus-Phase für 292 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt startet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -9426,7 +9426,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 12,3 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,3 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9442,7 +9442,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 13,1 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,1 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9458,7 +9458,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 14,7 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,7 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9474,7 +9474,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 13,9 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,9 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9490,7 +9490,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9506,7 +9506,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 11,8 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 11,8 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -9522,7 +9522,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 12,4 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,4 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9538,7 +9538,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 11,8 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 11,8 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9554,7 +9554,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt wechselt auf Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 10,5 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 10,5 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -9570,7 +9570,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 9,7 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 9,7 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9586,7 +9586,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 9,2 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 9,2 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9602,7 +9602,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 9,8 °C (unbrauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 9,8 °C (unbrauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9618,7 +9618,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 8,8 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 8,8 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9634,7 +9634,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 10,5 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 10,5 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -9650,7 +9650,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 12,1 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,1 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9666,7 +9666,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9682,7 +9682,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 13,3 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,3 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9698,7 +9698,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 12,1 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,1 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9714,7 +9714,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 12,6 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,6 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9730,7 +9730,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 12,9 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,9 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9746,7 +9746,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9762,7 +9762,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 14,3 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,3 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9778,7 +9778,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 13,7 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,7 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -9794,7 +9794,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 15,6 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 15,6 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9810,7 +9810,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9826,7 +9826,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 15,4 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 15,4 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9842,7 +9842,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9858,7 +9858,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 13,5 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,5 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9874,7 +9874,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 15,4 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 15,4 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -9890,7 +9890,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 16,0 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 16,0 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9906,7 +9906,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 15,9 °C (unbrauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 15,9 °C (unbrauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9922,7 +9922,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -9938,7 +9938,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 15,4 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 15,4 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9954,7 +9954,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 13,7 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,7 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -9970,7 +9970,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 14,0 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,0 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -9986,7 +9986,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 12,2 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,2 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -10002,7 +10002,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, Außentemperatur 11,3 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 11,3 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10018,7 +10018,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 292 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10034,7 +10034,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 s, Taktquelle Festtakt, Außentemperatur 11,6 °C (brauchbar). Takt: 414 s Ein / 292 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 414 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 11,6 °C (brauchbar). Takt: 414 Sekunden Ein / 292 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -10843,7 +10843,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt übernimmt eine bereits laufende Ein-Phase: verbleibende Mindest-Ein-Dauer 0 s werden gehalten, danach Aus nach Takt (Festtakt).",
+            "reason": "Notbetriebstakt übernimmt eine bereits laufende Ein-Phase: verbleibende Mindest-Ein-Dauer 0 Sekunden werden gehalten, danach Aus nach Takt (fester Rhythmus).",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -10859,7 +10859,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 5,8 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 5,8 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -10875,7 +10875,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 5,6 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 5,6 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10891,7 +10891,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10907,7 +10907,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 5,4 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 5,4 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10923,7 +10923,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 6,0 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 6,0 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -10939,7 +10939,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10955,7 +10955,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 4,3 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 4,3 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10971,7 +10971,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 2,9 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,9 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -10987,7 +10987,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 4,1 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 4,1 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11003,7 +11003,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 2,5 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,5 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11019,7 +11019,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11035,7 +11035,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11051,7 +11051,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 1,4 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,4 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11067,7 +11067,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11083,7 +11083,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11099,7 +11099,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 1,1 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,1 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11115,7 +11115,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 2,2 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,2 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11131,7 +11131,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11147,7 +11147,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11163,7 +11163,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 2,5 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,5 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11179,7 +11179,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,8 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,8 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11195,7 +11195,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur -1,2 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -1,2 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11211,7 +11211,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,0 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,0 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11227,7 +11227,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 1,4 °C (unbrauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,4 °C (unbrauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11243,7 +11243,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,1 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,1 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11259,7 +11259,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 1,5 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,5 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11275,7 +11275,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11291,7 +11291,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,6 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,6 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11307,7 +11307,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,1 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,1 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11323,7 +11323,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,8 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,8 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11339,7 +11339,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 2,0 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,0 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11355,7 +11355,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11371,7 +11371,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,9 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,9 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11387,7 +11387,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11403,7 +11403,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,3 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,3 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11419,7 +11419,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 1,7 °C (unbrauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,7 °C (unbrauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11435,7 +11435,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 1,5 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,5 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -11451,7 +11451,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -11467,7 +11467,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 s, Taktquelle Festtakt, Außentemperatur 0,6 °C (brauchbar). Takt: 1665 s Ein / 1395 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1395 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,6 °C (brauchbar). Takt: 1665 Sekunden Ein / 1395 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12264,7 +12264,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt startet: Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt startet: Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -12280,7 +12280,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 7,2 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 7,2 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12296,7 +12296,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 7,6 °C (unbrauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 7,6 °C (unbrauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12312,7 +12312,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12328,7 +12328,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12344,7 +12344,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12360,7 +12360,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12376,7 +12376,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 3,9 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 3,9 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12392,7 +12392,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 5,3 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 5,3 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12408,7 +12408,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 5,3 °C (unbrauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 5,3 °C (unbrauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12424,7 +12424,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1177 s, Taktquelle Außenkennlinie, Außentemperatur 5,6 °C (brauchbar). Takt: 1131 s Ein / 1177 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1177 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 5,6 °C (brauchbar). Takt: 1131 Sekunden Ein / 1177 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12440,7 +12440,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1177 s, Taktquelle Außenkennlinie, Außentemperatur 4,4 °C (brauchbar). Takt: 1131 s Ein / 1177 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1177 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 4,4 °C (brauchbar). Takt: 1131 Sekunden Ein / 1177 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12456,7 +12456,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1177 s, Taktquelle Außenkennlinie, Außentemperatur 5,0 °C (brauchbar). Takt: 1131 s Ein / 1177 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1177 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 5,0 °C (brauchbar). Takt: 1131 Sekunden Ein / 1177 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12472,7 +12472,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12488,7 +12488,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 6,9 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 6,9 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12504,7 +12504,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 7,2 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 7,2 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12520,7 +12520,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 8,6 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 8,6 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12536,7 +12536,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 9,1 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 9,1 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12552,7 +12552,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 10,8 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 10,8 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12568,7 +12568,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 426 s, Taktquelle Außenkennlinie, Außentemperatur 10,6 °C (brauchbar). Takt: 426 s Ein / 450 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 426 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 10,6 °C (brauchbar). Takt: 426 Sekunden Ein / 450 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -12584,7 +12584,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 466 s, Taktquelle Außenkennlinie, Außentemperatur 10,2 °C (brauchbar). Takt: 468 s Ein / 466 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 466 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 10,2 °C (brauchbar). Takt: 468 Sekunden Ein / 466 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12600,7 +12600,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 466 s, Taktquelle Außenkennlinie, Außentemperatur 11,5 °C (brauchbar). Takt: 468 s Ein / 466 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 466 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 11,5 °C (brauchbar). Takt: 468 Sekunden Ein / 466 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12616,7 +12616,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 466 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 468 s Ein / 466 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 466 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 468 Sekunden Ein / 466 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12632,7 +12632,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 466 s, Taktquelle Außenkennlinie, Außentemperatur 9,7 °C (unbrauchbar). Takt: 468 s Ein / 466 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 466 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 9,7 °C (unbrauchbar). Takt: 468 Sekunden Ein / 466 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12648,7 +12648,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 455 s, Taktquelle Außenkennlinie, Außentemperatur 10,3 °C (brauchbar). Takt: 458 s Ein / 455 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 455 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 10,3 °C (brauchbar). Takt: 458 Sekunden Ein / 455 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12664,7 +12664,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 455 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 458 s Ein / 455 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 455 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 458 Sekunden Ein / 455 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12680,7 +12680,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 542 s, Taktquelle Außenkennlinie, Außentemperatur 9,7 °C (brauchbar). Takt: 539 s Ein / 542 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 542 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 9,7 °C (brauchbar). Takt: 539 Sekunden Ein / 542 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12696,7 +12696,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12712,7 +12712,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12728,7 +12728,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 964 s, Taktquelle Außenkennlinie, Außentemperatur 7,0 °C (brauchbar). Takt: 932 s Ein / 964 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 964 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 7,0 °C (brauchbar). Takt: 932 Sekunden Ein / 964 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12744,7 +12744,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 964 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 932 s Ein / 964 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 964 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 932 Sekunden Ein / 964 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12760,7 +12760,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 964 s, Taktquelle Außenkennlinie, Außentemperatur 8,5 °C (brauchbar). Takt: 932 s Ein / 964 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 964 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 8,5 °C (brauchbar). Takt: 932 Sekunden Ein / 964 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12776,7 +12776,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 624 s, Taktquelle Außenkennlinie, Außentemperatur 9,1 °C (brauchbar). Takt: 624 s Ein / 634 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 624 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 9,1 °C (brauchbar). Takt: 624 Sekunden Ein / 634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -12792,7 +12792,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 624 s, Taktquelle Außenkennlinie, Außentemperatur 7,7 °C (brauchbar). Takt: 624 s Ein / 634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 624 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 7,7 °C (brauchbar). Takt: 624 Sekunden Ein / 634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12808,7 +12808,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12824,7 +12824,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 6,7 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 6,7 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12840,7 +12840,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 s, Taktquelle Festtakt, Außentemperatur 5,0 °C (brauchbar). Takt: 196 s Ein / 1454 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1454 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 5,0 °C (brauchbar). Takt: 196 Sekunden Ein / 1454 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -12856,7 +12856,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1379 s, Taktquelle Außenkennlinie, Außentemperatur 4,2 °C (brauchbar). Takt: 1319 s Ein / 1379 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1379 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 4,2 °C (brauchbar). Takt: 1319 Sekunden Ein / 1379 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12872,7 +12872,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1216 s, Taktquelle Außenkennlinie, Außentemperatur 5,3 °C (brauchbar). Takt: 1167 s Ein / 1216 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1216 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 5,3 °C (brauchbar). Takt: 1167 Sekunden Ein / 1216 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -12888,7 +12888,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1216 s, Taktquelle Außenkennlinie, Außentemperatur 5,8 °C (brauchbar). Takt: 1167 s Ein / 1216 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1216 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 5,8 °C (brauchbar). Takt: 1167 Sekunden Ein / 1216 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14528,7 +14528,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt startet: Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 22,1 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt startet: Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 22,1 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -14544,7 +14544,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14560,7 +14560,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 20,8 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 20,8 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -14576,7 +14576,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 19,0 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 19,0 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14592,7 +14592,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 19,4 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 19,4 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14608,7 +14608,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 18,7 °C (unbrauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 18,7 °C (unbrauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14624,7 +14624,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 16,9 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 16,9 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14640,7 +14640,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14656,7 +14656,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 16,7 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 16,7 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -14672,7 +14672,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 18,6 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 18,6 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14688,7 +14688,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 17,1 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 17,1 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14704,7 +14704,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 17,3 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 17,3 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -14720,7 +14720,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 814 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 814 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -14736,7 +14736,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 814 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Ein-Phase für 814 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14752,7 +14752,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt wechselt auf Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 13,3 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,3 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -14768,7 +14768,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14784,7 +14784,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 15,6 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 15,6 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -14800,7 +14800,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Wiederanlaufsperre hält Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 13,7 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Wiederanlaufsperre hält Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 13,7 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_warmsperre"
           },
           "state": {
@@ -14816,7 +14816,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Wiederanlaufsperre hält Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 12,8 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Wiederanlaufsperre hält Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 12,8 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_warmsperre"
           },
           "state": {
@@ -14832,7 +14832,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 14,2 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 14,2 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -14848,7 +14848,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1634 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -14864,7 +14864,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 14,4 °C (unbrauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,4 °C (unbrauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14880,7 +14880,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14896,7 +14896,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 14,2 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,2 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14912,7 +14912,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 13,7 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,7 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14928,7 +14928,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 15,2 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 15,2 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -14944,7 +14944,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14960,7 +14960,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, Außentemperatur 16,5 °C (brauchbar). Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 16,5 °C (brauchbar). Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14976,7 +14976,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 814 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 814 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 814 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -14992,7 +14992,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1634 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -15008,7 +15008,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 14,9 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,9 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15024,7 +15024,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 14,1 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,1 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15040,7 +15040,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1634 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -15056,7 +15056,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 15,3 °C (unbrauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 15,3 °C (unbrauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15072,7 +15072,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 14,3 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,3 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15088,7 +15088,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 14,2 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 14,2 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15104,7 +15104,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 13,9 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,9 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15120,7 +15120,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 12,1 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 12,1 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15136,7 +15136,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, Außentemperatur 13,4 °C (brauchbar). Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 13,4 °C (brauchbar). Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -15152,7 +15152,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 1634 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1634 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 1634 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16392,7 +16392,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt startet: Aus-Phase für 1385 s, Taktquelle Außenkennlinie, Außentemperatur 6,0 °C (brauchbar). Takt: 0 s Ein / 1385 s Aus.",
+            "reason": "Notbetriebstakt startet: Aus-Phase für 1385 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 6,0 °C (brauchbar). Takt: 0 Sekunden Ein / 1385 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -16408,7 +16408,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 924 s, Taktquelle Außenkennlinie, Außentemperatur 7,5 °C (brauchbar). Takt: 0 s Ein / 924 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 924 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 7,5 °C (brauchbar). Takt: 0 Sekunden Ein / 924 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16424,7 +16424,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 924 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 924 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16440,7 +16440,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 s, Taktquelle Außenkennlinie, Außentemperatur 3,8 °C (brauchbar). Takt: 0 s Ein / 924 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 3,8 °C (brauchbar). Takt: 0 Sekunden Ein / 924 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16456,7 +16456,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 s, Taktquelle Außenkennlinie, Außentemperatur 1,9 °C (brauchbar). Takt: 0 s Ein / 924 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 1,9 °C (brauchbar). Takt: 0 Sekunden Ein / 924 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16472,7 +16472,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 s, Taktquelle Außenkennlinie, Außentemperatur 2,2 °C (brauchbar). Takt: 0 s Ein / 924 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 2,2 °C (brauchbar). Takt: 0 Sekunden Ein / 924 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16488,7 +16488,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 924 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 924 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 924 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16504,7 +16504,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16520,7 +16520,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 0,4 °C (unbrauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,4 °C (unbrauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16536,7 +16536,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 2,0 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,0 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16552,7 +16552,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 0,8 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,8 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16568,7 +16568,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur -0,4 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -0,4 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16584,7 +16584,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur -1,0 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -1,0 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16600,7 +16600,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16616,7 +16616,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 814 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 814 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -16632,7 +16632,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16648,7 +16648,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur -1,2 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -1,2 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16664,7 +16664,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3000 s, Taktquelle Außenkennlinie, Außentemperatur 0,7 °C (brauchbar). Takt: 0 s Ein / 3000 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 50 Minuten, Taktquelle Außenkennlinie, Außentemperatur 0,7 °C (brauchbar). Takt: 0 Sekunden Ein / 50 Minuten Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16680,7 +16680,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3000 s, Taktquelle Außenkennlinie, Außentemperatur -0,4 °C (brauchbar). Takt: 0 s Ein / 3000 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 50 Minuten, Taktquelle Außenkennlinie, Außentemperatur -0,4 °C (brauchbar). Takt: 0 Sekunden Ein / 50 Minuten Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16696,7 +16696,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3411 s, Taktquelle Außenkennlinie, Außentemperatur -2,1 °C (brauchbar). Takt: 0 s Ein / 3411 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3411 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -2,1 °C (brauchbar). Takt: 0 Sekunden Ein / 3411 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16712,7 +16712,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3489 s, Taktquelle Außenkennlinie, Außentemperatur -1,6 °C (brauchbar). Takt: 0 s Ein / 3489 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3489 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -1,6 °C (brauchbar). Takt: 0 Sekunden Ein / 3489 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16728,7 +16728,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3165 s, Taktquelle Außenkennlinie, Außentemperatur 0,1 °C (brauchbar). Takt: 0 s Ein / 3165 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3165 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 0,1 °C (brauchbar). Takt: 0 Sekunden Ein / 3165 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16744,7 +16744,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3165 s, Taktquelle Außenkennlinie, Außentemperatur -0,2 °C (brauchbar). Takt: 0 s Ein / 3165 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3165 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -0,2 °C (brauchbar). Takt: 0 Sekunden Ein / 3165 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16760,7 +16760,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16776,7 +16776,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 0,9 °C (unbrauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 0,9 °C (unbrauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16792,7 +16792,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16808,7 +16808,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -16824,7 +16824,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16840,7 +16840,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 3,1 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 3,1 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16856,7 +16856,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 3,1 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 3,1 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16872,7 +16872,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 2,2 °C (unbrauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,2 °C (unbrauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16888,7 +16888,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16904,7 +16904,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 2,3 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,3 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16920,7 +16920,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 1,9 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,9 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16936,7 +16936,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 2,4 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 2,4 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16952,7 +16952,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16968,7 +16968,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 3,8 °C (unbrauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 3,8 °C (unbrauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -16984,7 +16984,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 s, Taktquelle Festtakt, Außentemperatur 4,1 °C (brauchbar). Takt: 814 s Ein / 2259 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2259 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 4,1 °C (brauchbar). Takt: 814 Sekunden Ein / 2259 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -17000,7 +17000,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2215 s, Taktquelle Außenkennlinie, Außentemperatur 3,2 °C (brauchbar). Takt: 0 s Ein / 2215 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2215 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 3,2 °C (brauchbar). Takt: 0 Sekunden Ein / 2215 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -17016,7 +17016,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2215 s, Taktquelle Außenkennlinie, Außentemperatur 2,8 °C (brauchbar). Takt: 0 s Ein / 2215 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2215 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 2,8 °C (brauchbar). Takt: 0 Sekunden Ein / 2215 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18656,7 +18656,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt startet: Aus-Phase für 2029 s, Taktquelle Außenkennlinie, Außentemperatur -0,5 °C (brauchbar). Takt: 705 s Ein / 2029 s Aus.",
+            "reason": "Notbetriebstakt startet: Aus-Phase für 2029 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -0,5 °C (brauchbar). Takt: 705 Sekunden Ein / 2029 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -18672,7 +18672,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -18688,7 +18688,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, Außentemperatur 1,5 °C (brauchbar). Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, Außentemperatur 1,5 °C (brauchbar). Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18704,7 +18704,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18720,7 +18720,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2099 s, Taktquelle Außenkennlinie, Außentemperatur 0,5 °C (brauchbar). Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 0,5 °C (brauchbar). Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -18736,7 +18736,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, Außentemperatur 1,5 °C (brauchbar). Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 1,5 °C (brauchbar). Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18752,7 +18752,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, Außentemperatur -0,5 °C (brauchbar). Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -0,5 °C (brauchbar). Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18768,7 +18768,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, Außentemperatur -0,8 °C (brauchbar). Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -0,8 °C (brauchbar). Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18784,7 +18784,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18800,7 +18800,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, Außentemperatur 3,1 °C (unbrauchbar). Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 3,1 °C (unbrauchbar). Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18816,7 +18816,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18832,7 +18832,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, Außentemperatur 0,5 °C (brauchbar). Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 0,5 °C (brauchbar). Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18848,7 +18848,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 739 s Ein / 2099 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2099 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 739 Sekunden Ein / 2099 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18864,7 +18864,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -18880,7 +18880,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -18896,7 +18896,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2197 s, Taktquelle Außenkennlinie, Außentemperatur 1,8 °C (brauchbar). Takt: 785 s Ein / 2197 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2197 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 1,8 °C (brauchbar). Takt: 785 Sekunden Ein / 2197 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -18912,7 +18912,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2140 s, Taktquelle Außenkennlinie, Außentemperatur 1,0 °C (brauchbar). Takt: 758 s Ein / 2140 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 2140 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 1,0 °C (brauchbar). Takt: 758 Sekunden Ein / 2140 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -18928,7 +18928,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2140 s, Taktquelle Außenkennlinie, Außentemperatur 0,8 °C (brauchbar). Takt: 758 s Ein / 2140 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2140 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 0,8 °C (brauchbar). Takt: 758 Sekunden Ein / 2140 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18944,7 +18944,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2140 s, Taktquelle Außenkennlinie, Außentemperatur 0,0 °C (brauchbar). Takt: 758 s Ein / 2140 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2140 Sekunden, Taktquelle Außenkennlinie, Außentemperatur 0,0 °C (brauchbar). Takt: 758 Sekunden Ein / 2140 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18960,7 +18960,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2140 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 758 s Ein / 2140 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 2140 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 758 Sekunden Ein / 2140 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -18976,7 +18976,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -18992,7 +18992,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, Außentemperatur -3,6 °C (brauchbar). Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -3,6 °C (brauchbar). Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19008,7 +19008,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, Außentemperatur -1,9 °C (brauchbar). Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -1,9 °C (brauchbar). Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19024,7 +19024,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, Außentemperatur -3,6 °C (brauchbar). Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -3,6 °C (brauchbar). Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19040,7 +19040,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, Außentemperatur -2,9 °C (brauchbar). Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -2,9 °C (brauchbar). Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19056,7 +19056,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19072,7 +19072,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 s, Taktquelle Festtakt, Außentemperatur -5,6 °C (unbrauchbar). Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -5,6 °C (unbrauchbar). Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19088,7 +19088,7 @@
         {
           "decision": {
             "heating_requested": true,
-            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 493 s, Taktquelle Außenkennlinie, Außentemperatur -6,8 °C (brauchbar). Takt: 493 s Ein / 1580 s Aus.",
+            "reason": "Notbetriebstakt wechselt auf Ein-Phase für 493 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -6,8 °C (brauchbar). Takt: 493 Sekunden Ein / 1580 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_wechsel"
           },
           "state": {
@@ -19104,7 +19104,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 260 s Ein / 1673 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1673 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 260 Sekunden Ein / 1673 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -19120,7 +19120,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1677 s, Taktquelle Außenkennlinie, Außentemperatur -5,4 °C (brauchbar). Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -5,4 °C (brauchbar). Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -19136,7 +19136,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19152,7 +19152,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19168,7 +19168,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19184,7 +19184,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, Außentemperatur -4,7 °C (brauchbar). Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -4,7 °C (brauchbar). Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19200,7 +19200,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19216,7 +19216,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, Außentemperatur -4,3 °C (brauchbar). Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -4,3 °C (brauchbar). Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19232,7 +19232,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19248,7 +19248,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19264,7 +19264,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 s, Taktquelle Außenkennlinie, Außentemperatur -4,9 °C (brauchbar). Takt: 539 s Ein / 1677 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1677 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -4,9 °C (brauchbar). Takt: 539 Sekunden Ein / 1677 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -19280,7 +19280,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1610 s, Taktquelle Außenkennlinie, Außentemperatur -6,4 °C (brauchbar). Takt: 507 s Ein / 1610 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1610 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -6,4 °C (brauchbar). Takt: 507 Sekunden Ein / 1610 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -20914,7 +20914,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt startet: Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -14,2 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt startet: Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -14,2 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_eintritt"
           },
           "state": {
@@ -20930,7 +20930,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -20946,7 +20946,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, Außentemperatur -14,5 °C (brauchbar). Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -14,5 °C (brauchbar). Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -20962,7 +20962,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, Außentemperatur -14,0 °C (brauchbar). Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -14,0 °C (brauchbar). Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -20978,7 +20978,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -20994,7 +20994,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21010,7 +21010,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21026,7 +21026,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -12,1 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -12,1 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -21042,7 +21042,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21058,7 +21058,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -12,1 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -12,1 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21074,7 +21074,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -13,4 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -13,4 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21090,7 +21090,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -13,6 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -13,6 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -21106,7 +21106,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -13,6 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -13,6 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21122,7 +21122,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -14,2 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -14,2 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21138,7 +21138,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -15,9 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -15,9 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21154,7 +21154,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -14,3 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -14,3 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21170,7 +21170,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21186,7 +21186,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -12,3 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -12,3 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21202,7 +21202,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -12,8 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -12,8 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21218,7 +21218,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -12,6 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -12,6 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21234,7 +21234,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21250,7 +21250,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -11,8 °C (unbrauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -11,8 °C (unbrauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21266,7 +21266,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -10,9 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -10,9 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -21282,7 +21282,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -11,8 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -11,8 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21298,7 +21298,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -21314,7 +21314,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21330,7 +21330,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, Außentemperatur -11,0 °C (brauchbar). Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -11,0 °C (brauchbar). Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21346,7 +21346,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, Außentemperatur -12,0 °C (brauchbar). Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -12,0 °C (brauchbar). Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21362,7 +21362,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21378,7 +21378,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21394,7 +21394,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, Außentemperatur -11,7 °C (brauchbar). Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -11,7 °C (brauchbar). Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21410,7 +21410,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 s, Taktquelle Festtakt, Außentemperatur -10,4 °C (brauchbar). Takt: 345 s Ein / 3024 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 3024 Sekunden, Taktquelle fester Rhythmus, Außentemperatur -10,4 °C (brauchbar). Takt: 345 Sekunden Ein / 3024 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21426,7 +21426,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -12,0 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -12,0 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -21442,7 +21442,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, keine Außentemperaturmessung. Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21458,7 +21458,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -14,2 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -14,2 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21474,7 +21474,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -12,6 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -12,6 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -21490,7 +21490,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -14,4 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -14,4 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_gestoert"
           },
           "state": {
@@ -21506,7 +21506,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -16,1 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -16,1 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21522,7 +21522,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -14,4 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -14,4 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_laeuft"
           },
           "state": {
@@ -21538,7 +21538,7 @@
         {
           "decision": {
             "heating_requested": false,
-            "reason": "Wiederanlaufsperre hält Aus-Phase für 1130 s, Taktquelle Außenkennlinie, Außentemperatur -13,0 °C (brauchbar). Takt: 0 s Ein / 1130 s Aus.",
+            "reason": "Wiederanlaufsperre hält Aus-Phase für 1130 Sekunden, Taktquelle Außenkennlinie, Außentemperatur -13,0 °C (brauchbar). Takt: 0 Sekunden Ein / 1130 Sekunden Aus.",
             "reason_code": "sensorausfall_takt_warmsperre"
           },
           "state": {
@@ -27165,7 +27165,7 @@
               "pi_time_balance_before_seconds": null,
               "pi_window_started_at": null,
               "previous_would_heat": null,
-              "reason": "Ventilschutzlauf — die Regelung entscheidet unabhängig von der Raumregelung für 5 Minuten auf Heizen. Im Trockenlauf wird die Entscheidung nur protokolliert; im scharfen Betrieb nach einem Neustart geht sie an den zugeordneten Aktor. Ersatzquelle aktiv: Gerät 9. PI-Rückfall: ungueltiger_zustand, wartet auf die nächste Fenstergrenze.",
+              "reason": "Ventilschutzlauf — die Regelung entscheidet unabhängig von der Raumregelung für 5 Minuten auf Heizen. Läuft die Regelung nur zur Probe, wird die Entscheidung nur protokolliert; eingeschaltet geht sie nach einem Neustart an den Aktor. Ersatzquelle aktiv: Gerät 9. PI-Rückfall: ungueltiger_zustand, wartet auf die nächste Fenstergrenze.",
               "requested_controller": "pi",
               "scheduled_setpoint_c": "17.40",
               "setpoint_c": "17.40",
@@ -27362,7 +27362,7 @@
               "pi_time_balance_before_seconds": null,
               "pi_window_started_at": null,
               "previous_would_heat": true,
-              "reason": "Ventilschutzlauf — die Regelung entscheidet unabhängig von der Raumregelung für 5 Minuten auf Heizen. Im Trockenlauf wird die Entscheidung nur protokolliert; im scharfen Betrieb nach einem Neustart geht sie an den zugeordneten Aktor. Ersatzquelle aktiv: Gerät 9.",
+              "reason": "Ventilschutzlauf — die Regelung entscheidet unabhängig von der Raumregelung für 5 Minuten auf Heizen. Läuft die Regelung nur zur Probe, wird die Entscheidung nur protokolliert; eingeschaltet geht sie nach einem Neustart an den Aktor. Ersatzquelle aktiv: Gerät 9.",
               "requested_controller": "pi",
               "scheduled_setpoint_c": "17.40",
               "setpoint_c": "17.40",
@@ -28309,7 +28309,7 @@
               "phase": "aus",
               "phase_deadline_at": "2027-11-01T01:09:07.110813Z",
               "profile_version": 1,
-              "reason": "Notbetriebstakt startet: Aus-Phase für 1200 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus.",
+              "reason": "Notbetriebstakt startet: Aus-Phase für 20 Minuten, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus.",
               "reason_code": "sensorausfall_takt_eintritt",
               "simulated": true,
               "zone_device_id": 2,
@@ -28557,7 +28557,7 @@
               "phase": "aus",
               "phase_deadline_at": "2027-11-01T01:09:07.110813Z",
               "profile_version": 1,
-              "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 1200 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus.",
+              "reason": "Notbetriebstakt läuft weiter, aktuelle Aus-Phase für 20 Minuten, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus.",
               "reason_code": "sensorausfall_takt_laeuft",
               "simulated": true,
               "zone_device_id": 2,
@@ -32559,7 +32559,7 @@
               "phase": "aus",
               "phase_deadline_at": "2027-11-03T10:35:54.033511Z",
               "profile_version": 1,
-              "reason": "Notbetriebstakt startet: Aus-Phase für 1200 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus.",
+              "reason": "Notbetriebstakt startet: Aus-Phase für 20 Minuten, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus.",
               "reason_code": "sensorausfall_takt_eintritt",
               "simulated": true,
               "zone_device_id": 1,
@@ -32578,7 +32578,7 @@
               "phase": "aus",
               "phase_deadline_at": "2027-11-03T10:35:54.033511Z",
               "profile_version": 1,
-              "reason": "Notbetriebstakt startet: Aus-Phase für 1200 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus.",
+              "reason": "Notbetriebstakt startet: Aus-Phase für 20 Minuten, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus.",
               "reason_code": "sensorausfall_takt_eintritt",
               "simulated": true,
               "zone_device_id": 2,
@@ -32912,7 +32912,7 @@
               "phase": "aus",
               "phase_deadline_at": "2027-11-04T11:35:54.854605Z",
               "profile_version": 1,
-              "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 1200 s, Taktquelle Festtakt, keine Außentemperaturmessung. Takt: 600 s Ein / 1200 s Aus.",
+              "reason": "Störung erkannt, Notbetriebstakt neu gestartet: Aus-Phase für 20 Minuten, Taktquelle fester Rhythmus, keine Außentemperaturmessung. Takt: 10 Minuten Ein / 20 Minuten Aus.",
               "reason_code": "sensorausfall_takt_gestoert",
               "simulated": true,
               "zone_device_id": 1,

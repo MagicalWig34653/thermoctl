@@ -3,7 +3,8 @@
 // Begründungen entscheidet der Server. Hier steht nur, wie Antworten angezeigt und wie
 // Eingaben zu einer Anfrage zusammengesetzt werden. Zahlen bleiben Zeichenketten.
 
-import { compareDecimal } from '../rooms/decimal';
+import { formatDuration } from './duration';
+import { compareDecimal, decimalComma } from '../rooms/decimal';
 import { roleLabel, roleOf } from '../cluster-role';
 import { formatInstant, toFailure, type Failure } from '../rooms/logic';
 import type {
@@ -14,12 +15,11 @@ import type {
 /** Der zweite Riegel ist ein Wert für den ganzen Prozess, nicht ein Teil des MQTT-Clients:
  *  Meross-Befehle gehen durch denselben beim Start eingefrorenen Wert (wie in der Alt-Oberfläche). */
 export const SENDING_PATHS = 'MQTT und Meross';
-export const SENDING_LATCH_NOTE = `Der zweite Riegel (Sendefreigabe) wird beim Start des Dienstes gebildet und gilt für alle Wege, auf denen Befehle hinausgehen (${SENDING_PATHS}).`;
+export const SENDING_LATCH_NOTE = `Ob Befehle an die Geräte gehen, wird beim Start des Dienstes festgelegt – für alle Wege, auf denen Befehle hinausgehen (${SENDING_PATHS}).`;
 
 // -- Zahlen als Text ---------------------------------------------------------------------------
 
 /** Anzeige im Eingabefeld: Dezimalkomma. Keine Rundung, nur das Zeichen wird getauscht. */
-export const toInput = (value: string): string => value.replace('.', ',');
 
 /** Eingabe zum Server: Komma wird Punkt, Leerraum fällt weg. Der Server prüft den Inhalt. */
 export const fromInput = (text: string): string => text.trim().replace(',', '.');
@@ -145,11 +145,11 @@ export function draftFromParameters(p: RoomParameters): ParametersDraft {
   const control = {} as Record<ControlFieldName, string>;
   for (const name of CONTROL_FIELDS) {
     const own = p.control[name]?.own ?? null;
-    control[name] = own === null ? '' : toInput(own);
+    control[name] = own === null ? '' : decimalComma(own);
   }
   return {
     control,
-    solar_gain_factor: toInput(p.solar_gain_factor),
+    solar_gain_factor: decimalComma(p.solar_gain_factor),
     valve: {
       enabled: p.valve_protection.enabled,
       interval_days: String(p.valve_protection.interval_days),
@@ -158,15 +158,15 @@ export function draftFromParameters(p: RoomParameters): ParametersDraft {
     pi: {
       enabled: p.pi.enabled,
       confirm: false,
-      gain_per_k: toInput(p.pi.gain_per_k),
+      gain_per_k: decimalComma(p.pi.gain_per_k),
       integral_time_minutes: String(p.pi.integral_time_minutes),
       min_on_seconds: String(p.pi.min_on_seconds),
       min_off_seconds: String(p.pi.min_off_seconds),
-      surplus_decay_factor: toInput(p.pi.surplus_decay_factor),
-      integral_separation_k: toInput(p.pi.integral_separation_k),
+      surplus_decay_factor: decimalComma(p.pi.surplus_decay_factor),
+      integral_separation_k: decimalComma(p.pi.integral_separation_k),
       feedforward_enabled: p.pi.feedforward_enabled,
       pulse_guard_enabled: p.pi.pulse_guard_enabled,
-      feedforward_gain: toInput(p.pi.feedforward_gain),
+      feedforward_gain: decimalComma(p.pi.feedforward_gain),
       feedforward_smoothing_hours: String(p.pi.feedforward_smoothing_hours),
     },
     window_temp_drop: p.window_temp_drop_detection_enabled,
@@ -175,9 +175,9 @@ export function draftFromParameters(p: RoomParameters): ParametersDraft {
       enabled: p.sensor_failure.own_enabled,
       profile_id: p.sensor_failure.own_profile_id === null ? '' : String(p.sensor_failure.own_profile_id),
       emergency_setpoint_c:
-        p.sensor_failure.own_emergency_setpoint_c === null ? '' : toInput(p.sensor_failure.own_emergency_setpoint_c),
+        p.sensor_failure.own_emergency_setpoint_c === null ? '' : decimalComma(p.sensor_failure.own_emergency_setpoint_c),
     },
-    backup_offsets: Object.fromEntries((p.backup_offsets ?? []).map((o) => [o.assignment_id, toInput(o.offset_k)])),
+    backup_offsets: Object.fromEntries((p.backup_offsets ?? []).map((o) => [o.assignment_id, decimalComma(o.offset_k)])),
   };
 }
 
@@ -257,7 +257,7 @@ export function buildParametersPatch(p: RoomParameters, d: ParametersDraft): Par
   }
   if (p.backup_offsets !== null) {
     const changed = p.backup_offsets.flatMap((o): { assignment_id: number; offset_k: string | null }[] => {
-      const text = (d.backup_offsets[o.assignment_id] ?? toInput(o.offset_k)).trim();
+      const text = (d.backup_offsets[o.assignment_id] ?? decimalComma(o.offset_k)).trim();
       if (text === '') return [{ assignment_id: o.assignment_id, offset_k: null }];
       return sameNumber(text, o.offset_k) ? [] : [{ assignment_id: o.assignment_id, offset_k: fromInput(text) }];
     });
@@ -366,7 +366,7 @@ export function windowHeatingDelayWarning(draft: Record<string, string>): string
 }
 
 export function draftFromFields(fields: readonly NumberField[]): Record<string, string> {
-  return Object.fromEntries(fields.map((f) => [f.name, toInput(f.value)]));
+  return Object.fromEntries(fields.map((f) => [f.name, decimalComma(f.value)]));
 }
 
 export function dirtyFields(fields: readonly NumberField[], draft: Record<string, string>): string[] {
@@ -399,11 +399,11 @@ export function sensorFailureDraft(s: Settings, nextKey: () => number): SensorFa
     fixed_off_seconds: String(sf.fixed_off_seconds),
     recovery_seconds: String(sf.recovery_seconds),
     recovery_samples: String(sf.recovery_samples),
-    warm_restart_hysteresis_k: toInput(sf.warm_restart_hysteresis_k),
-    emergency_setpoint_c: toInput(sf.emergency_setpoint_c),
+    warm_restart_hysteresis_k: decimalComma(sf.warm_restart_hysteresis_k),
+    emergency_setpoint_c: decimalComma(sf.emergency_setpoint_c),
     curve: sf.curve_points.map((p) => ({
       key: nextKey(),
-      outdoor_c: toInput(p.outdoor_c),
+      outdoor_c: decimalComma(p.outdoor_c),
       on_seconds: String(p.on_seconds),
       off_seconds: String(p.off_seconds),
     })),
@@ -491,46 +491,46 @@ export function stateCards(a: OperationActuation): StateCard[] {
   return [
     {
       id: 'armed',
-      title: 'Gespeicherte Freigabe',
-      value: a.armed ? 'Freigegeben' : 'Nicht freigegeben',
+      title: 'Regelung eingeschaltet',
+      value: a.armed ? 'Ja' : 'Nein',
       detail: a.armed
-        ? 'In der Datenbank steht die Freigabe. Das allein schaltet noch nichts.'
-        : 'Es gibt keine gespeicherte Freigabe.',
+        ? 'Die Regelung ist eingeschaltet. Das allein schaltet noch nichts.'
+        : 'Die Regelung wurde noch nicht eingeschaltet.',
       tone: a.armed ? 'ok' : 'neutral',
       help: 'armed',
     },
     {
       id: 'sending',
-      title: 'Sendefreigabe (MQTT und Meross)',
-      value: a.sending_allowed ? 'Offen' : 'Gesperrt',
+      title: 'Befehle an die Geräte',
+      value: a.sending_allowed ? 'Werden gesendet' : 'Werden nicht gesendet',
       detail: a.sending_allowed
-        ? 'Der Prozess durfte beim Start senden.'
+        ? 'Seit dem Start dürfen Befehle an die Geräte gesendet werden.'
         : a.restart_required
-          ? 'Beim Start war gesperrt. Der Riegel öffnet erst beim Neustart.'
-          : 'Beim Start gesperrt; der Prozess sendet nichts an Aktoren.',
+          ? 'Beim Start war die Regelung noch aus. Befehle gehen erst nach einem Neustart an die Geräte.'
+          : 'Seit dem Start wird nichts an die Geräte gesendet.',
       tone: a.sending_allowed ? 'ok' : a.restart_required ? 'warn' : 'neutral',
       help: 'sending',
     },
     {
       id: 'role',
-      title: 'Primärrolle im Verbund',
-      value: roleOf(a) === 'determining' ? roleLabel(a).value : a.cluster_standby ? 'Standby' : 'Primär',
+      title: 'Führende Anlage',
+      value: roleOf(a) === 'determining' ? roleLabel(a).value : a.cluster_standby ? 'Nein, in Bereitschaft' : 'Ja',
       detail:
         roleOf(a) === 'determining'
           ? 'Die Instanz ist gerade gestartet und wartet, bis der Anspruch einer eventuell abgestürzten Vorgängerin abläuft. Sie schaltet währenddessen nichts.'
           : a.cluster_standby
-            ? 'Diese Instanz wartet. Ein Standby schaltet nicht.'
-            : 'Diese Instanz ist primär und darf schalten, sofern Freigabe und Sendefreigabe stehen.',
+            ? 'Diese Instanz wartet als Reserve und schaltet nicht.'
+            : 'Diese Instanz führt und darf schalten, wenn die Regelung eingeschaltet ist und Befehle gesendet werden.',
       tone: roleLabel(a).tone,
       help: 'role',
     },
     {
       id: 'dry_run',
-      title: 'Trockenlauf',
+      title: 'Nur zur Probe',
       value: a.dry_run ? 'Ja' : 'Nein',
       detail: a.dry_run
         ? 'Entscheidungen werden protokolliert, an Aktoren geht nichts.'
-        : 'Freigabe und Sendefreigabe stehen: Entscheidungen werden ausgeführt.',
+        : 'Die Regelung schaltet die Geräte wirklich.',
       tone: a.dry_run ? 'neutral' : 'ok',
       help: 'dry_run',
     },
@@ -541,7 +541,7 @@ export function stateCards(a: OperationActuation): StateCard[] {
 export function operationHeadline(a: OperationActuation): { text: string; tone: Tone } {
   if (a.state === 'armed_restart_missing') {
     return {
-      text: 'Freigabe gespeichert, aber der Sende-Riegel (MQTT und Meross) öffnet erst beim Neustart. Bis dahin wird nichts geschaltet.',
+      text: 'Die Regelung ist eingeschaltet, Befehle gehen aber erst nach einem Neustart an die Geräte. Bis dahin wird nichts geschaltet.',
       tone: 'warn',
     };
   }
@@ -550,24 +550,24 @@ export function operationHeadline(a: OperationActuation): { text: string; tone: 
       ? {
           text:
             roleOf(a) === 'determining'
-              ? 'Freigabe und Sendefreigabe stehen, aber die Primärrolle wird noch ermittelt: Diese Instanz schaltet noch nichts.'
-              : 'Freigabe und Sendefreigabe stehen, aber diese Instanz ist Standby und schaltet nicht.',
+              ? 'Die Regelung ist eingeschaltet, aber es wird noch ermittelt, welche Anlage führt: Diese Instanz schaltet noch nichts.'
+              : 'Die Regelung ist eingeschaltet, aber diese Instanz wartet als Reserve und schaltet nicht.',
           tone: 'warn',
         }
-      : { text: 'Freigabe und Sendefreigabe stehen: Entscheidungen werden an Aktoren gesendet.', tone: 'ok' };
+      : { text: 'Die Regelung ist eingeschaltet: Entscheidungen gehen an die Geräte.', tone: 'ok' };
   }
-  return { text: 'Trockenlauf: Entscheidungen werden protokolliert, es wird nichts geschaltet.', tone: 'neutral' };
+  return { text: 'Nur zur Probe: Entscheidungen werden protokolliert, es wird nichts geschaltet.', tone: 'neutral' };
 }
 
 /** Wird eine Entscheidung gerade ausgeführt? Nur wenn der Server `live` meldet und diese
  *  Instanz primär ist. Bei ausstehendem Neustart oder Standby nie. */
 export function decisionEffect(a: OperationActuation): { executes: boolean; text: string } {
-  if (a.restart_required) return { executes: false, text: 'Wird nicht ausgeführt: Der Sende-Riegel (MQTT und Meross) öffnet erst beim Neustart.' };
-  if (a.dry_run) return { executes: false, text: 'Wird nicht ausgeführt: Trockenlauf.' };
+  if (a.restart_required) return { executes: false, text: 'Wird nicht ausgeführt: Befehle gehen erst nach einem Neustart an die Geräte.' };
+  if (a.dry_run) return { executes: false, text: 'Wird nicht ausgeführt: Nur zur Probe.' };
   if (a.cluster_standby) {
     return {
       executes: false,
-      text: roleOf(a) === 'determining' ? 'Wird nicht ausgeführt: Die Primärrolle wird noch ermittelt.' : 'Wird nicht ausgeführt: Diese Instanz ist Standby.',
+      text: roleOf(a) === 'determining' ? 'Wird nicht ausgeführt: Es wird noch ermittelt, welche Anlage führt.' : 'Wird nicht ausgeführt: Diese Instanz wartet als Reserve.',
     };
   }
   return { executes: true, text: 'Wird an die Aktoren gesendet.' };
@@ -590,7 +590,7 @@ export function shareAsPercent(value: string | null): string {
   if (value === null) return '—';
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
-  return `${(number * 100).toFixed(1).replace('.', ',')} %`;
+  return `${decimalComma((number * 100).toFixed(1))} %`;
 }
 
 /** Lesbarer Reglername; ein unbekannter Code bleibt roh sichtbar. */
@@ -629,17 +629,17 @@ export function armOutcome(requested: boolean, result: ArmedResult): ArmOutcome 
     if (a.restart_required) {
       return {
         tone: 'warn',
-        text: `${lead} Der Sende-Riegel (MQTT und Meross) öffnet aber erst beim Neustart – bis dahin wird nichts geschaltet.`,
+        text: `${lead} Befehle gehen aber erst nach einem Neustart an die Geräte – bis dahin wird nichts geschaltet.`,
       };
     }
     if (a.cluster_standby) {
       return {
         tone: 'info',
-        text: `${lead} ${roleOf(a) === 'determining' ? 'Die Primärrolle wird noch ermittelt, bis dahin schaltet diese Instanz nichts.' : 'Diese Instanz ist Standby und schaltet nicht.'}`,
+        text: `${lead} ${roleOf(a) === 'determining' ? 'Es wird noch ermittelt, welche Anlage führt, bis dahin schaltet diese Instanz nichts.' : 'Diese Instanz wartet als Reserve und schaltet nicht.'}`,
       };
     }
     return a.live
-      ? { tone: 'success', text: `${lead} Freigabe und Sendefreigabe stehen: Entscheidungen werden ausgeführt.` }
+      ? { tone: 'success', text: `${lead} Entscheidungen werden ausgeführt.` }
       : { tone: 'info', text: `${lead} Der Server meldet: ${operationHeadline(a).text}` };
   }
   if (a.armed) {
@@ -648,7 +648,7 @@ export function armOutcome(requested: boolean, result: ArmedResult): ArmOutcome 
   return {
     tone: 'success',
     text: result.changed
-      ? 'Freigabe zurückgenommen. Trockenlauf: Es wird nichts mehr geschaltet.'
+      ? 'Regelung ausgeschaltet. Nur noch zur Probe: Es wird nichts mehr geschaltet.'
       : 'Keine Änderung: Es war bereits keine Freigabe gespeichert.',
   };
 }
@@ -734,7 +734,7 @@ export function switchingTable(model: PiSwitchingModel): SwitchingTableRow[] {
 
 /** „rund 0,53 solcher Relaislebensdauern im Jahr“, mit dem vom Server gelieferten Verhältnis. */
 export function wearRatioSentence(model: PiSwitchingModel): string {
-  return `Mit der in den Regelvorgaben hinterlegten, austauschbaren Annahme von derzeit ${formatCount(model.assumed_lifetime_operations)} elektrischen Betätigungen eines vergleichbaren 16-A-Leistungsrelais (keine Meross-Herstellerangabe – öffentliche Daten dazu fehlen) entspricht der ungünstigste Fall rund ${toInput(model.worst_case_ratio)} solcher Relaislebensdauern im Jahr.`;
+  return `Mit der in den Regelvorgaben hinterlegten, austauschbaren Annahme von derzeit ${formatCount(model.assumed_lifetime_operations)} elektrischen Betätigungen eines vergleichbaren 16-A-Leistungsrelais (keine Meross-Herstellerangabe – öffentliche Daten dazu fehlen) entspricht der ungünstigste Fall rund ${decimalComma(model.worst_case_ratio)} solcher Relaislebensdauern im Jahr.`;
 }
 
 // -- Notbetrieb: Aktortabelle ----------------------------------------------------------------------
@@ -742,25 +742,25 @@ export function wearRatioSentence(model: PiSwitchingModel): string {
 export interface ActuatorCycle {
   /** „Ein“ / „Aus“, `null` ohne laufenden Takt. */
   phase: string | null;
-  /** „Kennlinie“ (Takt aus der Außentemperatur) oder „Festtakt“, `null` ohne Quelle. */
+  /** „Kennlinie“ (cycle from the outdoor temperature) or „Fester Rhythmus“, `null` without a source. */
   source: string | null;
   /** Ende der Takt-Phase in der Anlagenzeit, `null` ohne Frist. */
   deadline: string | null;
-  /** „120 s an / 480 s aus“, `null`, wenn der Takt nicht vollständig bekannt ist. */
+  /** „2 Minuten an / 8 Minuten aus“, `null`, wenn der Takt nicht vollständig bekannt ist. */
   cycle: string | null;
 }
 
-/** Wortlaut wie die Alt-Ansicht (`control.html`): Phase Ein/Aus, Takt aus Kennlinie oder Festtakt, Frist. */
+/** Wortlaut wie die Alt-Ansicht (`control.html`): Phase Ein/Aus, Takt aus Kennlinie oder festem Rhythmus, Frist. */
 export function actuatorCycle(a: EmergencyActuator, timezone: string): ActuatorCycle {
   return {
     phase: a.phase === null ? null : a.phase === 'ein' ? 'Ein' : 'Aus',
-    source: a.cycle_source === null ? null : a.cycle_source === 'kennlinie' ? 'Kennlinie' : 'Festtakt',
+    source: a.cycle_source === null ? null : a.cycle_source === 'kennlinie' ? 'Kennlinie' : 'Fester Rhythmus',
     deadline: a.phase_deadline_at === null ? null : formatInstant(a.phase_deadline_at, timezone),
-    cycle: a.on_seconds !== null && a.off_seconds !== null ? `${a.on_seconds} s an / ${a.off_seconds} s aus` : null,
+    cycle: a.on_seconds !== null && a.off_seconds !== null ? `${formatDuration(String(a.on_seconds))} an / ${formatDuration(String(a.off_seconds))} aus` : null,
   };
 }
 
-/** Sensor-Timeout eines Raums („90 s“); wie die Alt-Ansicht nur, wenn der Server einen Wert liefert (nicht 0). */
+/** Sensor-Timeout eines Raums („90 Sekunden“); wie die Alt-Ansicht nur, wenn der Server einen Wert liefert (nicht 0). */
 export function sensorTimeoutText(seconds: number | null): string | null {
-  return seconds ? `${seconds} s` : null;
+  return seconds ? formatDuration(String(seconds)) : null;
 }

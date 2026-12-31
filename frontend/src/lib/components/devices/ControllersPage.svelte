@@ -2,6 +2,7 @@
   import { hold } from '$lib/unsaved';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
+  import { appHref } from '$lib/paths';
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import ErrorState from '$lib/components/states/ErrorState.svelte';
@@ -31,7 +32,7 @@
   import ConfirmDialog from '$lib/components/access/ConfirmDialog.svelte';
   import { formatInstant } from '$lib/rooms/logic';
 
-  const { api } = useApp();
+  const { api, prefix } = useApp();
   const client = createDevicesClient(api);
 
   let data = $state<Controllers | null>(null);
@@ -149,7 +150,7 @@
   // Entfernen fragt nach wie die übrigen Löschaktionen der App.
   let removal = $state<{ where: string; id: number; title: string; text: string } | null>(null);
   let removalOpen = $state(false);
-  function askRemoval(where: string, id: number, device: string, kind: string, dir: string) {
+  function askRemoval(where: string, id: number, device: string, kind: string, dir: string, blocked = true) {
     removal = {
       where,
       id,
@@ -157,7 +158,7 @@
       text:
         dir === 'read'
           ? `thermoctl übernimmt „${kindLabel(kind)}“ dann nicht mehr von diesem Gerät, auch wenn es den Wert wieder meldet. Das lässt sich nicht rückgängig machen.`
-          : `Die gespeicherte Belegung „${kindLabel(kind)}“ wird gelöscht. Das lässt sich nicht rückgängig machen; eine gesperrte Belegung kannst du nicht neu anlegen.`,
+          : `Die gespeicherte Belegung „${kindLabel(kind)}“ wird gelöscht. Das lässt sich nicht rückgängig machen${blocked ? '; eine gesperrte Belegung kannst du nicht neu anlegen' : ''}.`,
     };
     removalOpen = true;
   }
@@ -179,17 +180,18 @@
 <header class="mb-6">
   <h1>Bediengeräte</h1>
   <p class="text-muted-foreground">Je Merkmal: was vom Gerät ankommt und was thermoctl dorthin sendet, dazu die Belegung der Tasten.</p>
+  <p class="text-muted-foreground">Soll ein Gerät etwas anzeigen, gib ihm unter <a class="underline" href={appHref(prefix, '/geraete/liste')}>Geräte & Zuordnung</a> die Rolle Bediengerät.</p>
 </header>
 
 {#snippet warning(d: Controller, prop: string, dir: 'read' | 'write')}
   {@const c = channelOf(d, prop, dir)}
-  {#if c?.note}
-    {@const rest = noteBeyondStatus(c)}
+  {#if c?.note || c?.removable}
+    {@const rest = c.note ? noteBeyondStatus(c) : null}
     <div class="grid justify-items-start gap-2" data-testid="channel-note">
       <!-- Den Grund nennt schon die Standzeile darüber: hier nur, was darüber hinausgeht. -->
       {#if rest}<Notice tone="warn">Gespeichert: {kindLabel(c.kind)}. {rest}</Notice>{/if}
       {#if c.removable}
-        <Button variant="outline" disabled={busy} onclick={() => askRemoval(key(d, prop, dir), c.id, d.name, c.kind, dir)}>Kanal entfernen</Button>
+        <Button variant="outline" disabled={busy} onclick={() => askRemoval(key(d, prop, dir), c.id, d.name, c.kind, dir, !!c.note)}>Kanal entfernen</Button>
       {/if}
     </div>
   {/if}

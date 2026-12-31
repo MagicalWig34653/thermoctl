@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -31,6 +33,10 @@ from thermoctl.domain.setting_row import read_setting
 # and operating mode "off".
 MINIMUM_TEMPERATURE_C = Decimal("-20.0")
 MAXIMUM_TEMPERATURE_C = Decimal("35.0")
+
+# What applies, and is shown, for a frost mode without a setpoint -- and for a stored 0 °C
+# wherever `schedule.frost_protection_temperature` resolves it.
+FROST_FALLBACK_C = Decimal("16.0")
 
 
 # 0 °C is no usable frost setpoint: resolving the setpoint reads it as "not set" and takes the
@@ -75,6 +81,23 @@ def _check_mode_values(
     if existing_id is not None and existing_id != mode_id:
         raise DomainError("code", "Dieser technische Code ist bereits vergeben.")
     return code, name, sort_order
+
+
+def free_mode_code(session: Session, name: str) -> str:
+    """A free technical code derived from the mode name ("Früh & spät" -> "frueh-spaet")."""
+    text = name.strip().lower()
+    for letter, spelled in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(letter, spelled)
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:32].rstrip("-") or "modus"
+    # MariaDB compares codes without regard to case.
+    taken = {code.lower() for code in session.scalars(select(SetpointMode.code))}
+    candidate, number = base, 1
+    while candidate in taken:
+        number += 1
+        suffix = f"-{number}"
+        candidate = base[: 32 - len(suffix)].rstrip("-") + suffix
+    return candidate
 
 
 def create_mode(
@@ -366,8 +389,32 @@ def step_setpoint(
     nichts gespeichert ist (etwa der Frostschutz-Rückfall). Ist er gesetzt und fehlt
     die Zeile, wird sie mit `fallback ± Schritt` angelegt -- sonst könnte man einen
     Sollwert, den man sieht, nicht verstellen.
+
+
+    A stored frost setpoint of 0 °C is shown as something else (card D97A8012): the step
+    starts at `fallback`, or at `FROST_FALLBACK_C` when the caller names no shown value.
     """
     schritt = SETPOINT_STEP if direction > 0 else -SETPOINT_STEP
+    frost = is_frost_mode(session, mode_id)
+    if frost:
+        base = FROST_FALLBACK_C if fallback is None else fallback
+        target = base + schritt
+        if target != 0 and MINIMUM_TEMPERATURE_C <= target <= MAXIMUM_TEMPERATURE_C:
+            # Conditional on the 0 still being there: of two steps that both saw 16 °C,
+            # the second finds 16.5 and adds to it below.
+            replaced = session.execute(
+                update(ZoneSetpoint)
+                .where(
+                    ZoneSetpoint.zone_id == zone.id,
+                    ZoneSetpoint.setpoint_mode_id == mode_id,
+                    ZoneSetpoint.temperature_c == 0,
+                )
+                .values(temperature_c=target)
+            )
+            if int(replaced.rowcount):  # type: ignore[attr-defined]
+                session.flush()
+                _record_step(session, zone, user_id, source)
+                return target
     ergebnis = session.execute(
         update(ZoneSetpoint)
         .where(
@@ -376,9 +423,7 @@ def step_setpoint(
             ZoneSetpoint.temperature_c + schritt >= MINIMUM_TEMPERATURE_C,
             ZoneSetpoint.temperature_c + schritt <= MAXIMUM_TEMPERATURE_C,
             # No 0 °C for the frost mode (`check_setpoint`).
-            ZoneSetpoint.temperature_c + schritt != 0
-            if is_frost_mode(session, mode_id)
-            else true(),
+            ZoneSetpoint.temperature_c + schritt != 0 if frost else true(),
         )
         .values(temperature_c=ZoneSetpoint.temperature_c + schritt)
     )

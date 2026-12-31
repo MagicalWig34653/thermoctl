@@ -17,10 +17,6 @@ from tools.screenshot_seed import seed_demo
 
 pytestmark = pytest.mark.browser
 
-SIZES = """() => [...document.querySelectorAll('.dm-port')].map((e) => {
-  const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); })"""
-
-
 @pytest.fixture(scope="module")
 def demo_server() -> Iterator[LiveServer]:
     for server in _live_server(""):
@@ -47,38 +43,10 @@ def _open(
     page.get_by_label("Passwort", exact=True).fill(server.admin_password)
     page.get_by_role("button", name="Anmelden", exact=True).click()
     page.wait_for_url(lambda url: not url.endswith("/login"))
-    page.goto("/app/geraete/karte")
+    page.goto("/app/geraete/karte?tab=karte")
     expect(page.get_by_test_id("map-world")).to_have_attribute("data-ready", "true")
     expect(page.get_by_test_id("port").first).to_be_visible()
     return page
-
-
-@pytest.mark.parametrize("theme", ["light", "dark"])
-@pytest.mark.parametrize("width", [390])
-def test_ports_are_at_least_24px(
-    browser: Browser, demo_server: LiveServer, width: int, theme: str
-) -> None:
-    page = _open(browser, demo_server, width, theme)
-    sizes = page.evaluate(SIZES)
-    assert sizes and min(sizes) >= 23.9, f"kleinster Anschluss: {min(sizes):.1f}px"
-    page.context.close()
-
-
-def test_tap_in_overview_zooms_first_then_picks(browser: Browser, demo_server: LiveServer) -> None:
-    page = _open(browser, demo_server, 390, "light")
-    zoom = page.get_by_test_id("zoom-label")
-    expect(zoom).to_have_text("45 %")
-    port = page.locator('.dm-port[data-dir="out"]:not([disabled])').first
-    port.tap()
-    expect(zoom).to_have_text("75 %")
-    expect(page.locator('.dm-port[data-state="active"]')).to_have_count(0)
-    expect(port).to_be_in_viewport()
-    # Nur ein Blick: Die Vergrößerung wird nicht als Anordnung gespeichert (die gilt auch am PC).
-    page.wait_for_timeout(1500)
-    expect(page.get_by_test_id("layout-status")).to_have_attribute("data-state", "idle")
-    port.tap()
-    expect(page.locator('.dm-port[data-state="active"]')).to_have_count(1)
-    page.context.close()
 
 
 def test_rare_tools_are_folded_on_the_phone(browser: Browser, demo_server: LiveServer) -> None:
@@ -109,21 +77,6 @@ def test_all_tools_visible_on_desktop(browser: Browser, demo_server: LiveServer)
     page.context.close()
 
 
-def test_mouse_hit_areas_never_overlap(browser: Browser, demo_server: LiveServer) -> None:
-    """Mit der Maus verbindet ein Klick sofort: Flächen benachbarter Anschlüsse dürfen sich
-    auch verkleinert nicht überdecken, sonst trifft man die Nachbarzeile."""
-    page = _open(browser, demo_server, 1280, "light")
-    for _ in range(2):
-        page.get_by_role("button", name="Karte verkleinern").click()
-    overlaps = page.evaluate("""() => {
-      const r = [...document.querySelectorAll('.dm-port')].map((e) => e.getBoundingClientRect());
-      return r.filter((a, i) => r.slice(i + 1).some((b) => a.left < b.right - 0.5
-        && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5)).length;
-    }""")
-    assert overlaps == 0, f"{overlaps} Anschlüsse überdecken einen Nachbarn"
-    page.context.close()
-
-
 SURFACE = """() => { const r = document.querySelector('[data-testid=map-surface]')
   .getBoundingClientRect(); return [r.top, r.bottom, r.height, innerHeight]; }"""
 
@@ -147,7 +100,7 @@ CHROME = """() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); };
   const min = (q) => Math.min(...[...document.querySelectorAll(q)].map(box));
   const wire = document.querySelector('.dm-wire-hit');
-  return { collapse: min('.dm-collapse'), grip: min('.dm-grip'), port: min('.dm-port'),
+  return { collapse: min('.dm-collapse'), grip: min('.dm-grip'), 
     wire: parseFloat(getComputedStyle(wire).strokeWidth) * wire.getScreenCTM().a };
 }"""
 
@@ -165,30 +118,13 @@ def _zoom_out(page: Page, how: str) -> None:
 def test_map_chrome_is_at_least_24px_at_every_zoom(
     browser: Browser, demo_server: LiveServer, width: int, height: int, how: str
 ) -> None:
-    """„Einklappen“, Griff und Linien immer; Anschlüsse in der Startansicht. Verkleinert dürfen
-    Anschlüsse darunter liegen, weil ein Tipp dort erst vergrößert (Entscheidung 13.12.2026)."""
+    """„Einklappen“, Griff und Linien bleiben bei jedem Zoom treffbar."""
     page = _open(browser, demo_server, width, "light", height)
     _zoom_out(page, how)
     sizes = page.evaluate(CHROME)
     print(width, height, how, page.get_by_test_id("zoom-label").inner_text(), sizes)
     for name in ("collapse", "grip", "wire"):
         assert sizes[name] >= 23.9, f"{how}: {name} nur {sizes[name]:.1f}px"
-    if how == "start":
-        assert sizes["port"] >= 23.9, f"Anschluss nur {sizes['port']:.1f}px"
-    page.context.close()
-
-
-@pytest.mark.parametrize("how", ["smaller", "fit"])
-@pytest.mark.parametrize("width,height", [(390, 844), (375, 667)])
-def test_tap_on_a_small_port_zooms_first(
-    browser: Browser, demo_server: LiveServer, width: int, height: int, how: str
-) -> None:
-    page = _open(browser, demo_server, width, "light", height)
-    _zoom_out(page, how)
-    port = page.locator('.dm-port[data-dir="out"]:not([disabled])').first
-    port.tap()
-    expect(page.get_by_test_id("zoom-label")).to_have_text("75 %")
-    expect(page.locator('.dm-port[data-state="active"]')).to_have_count(0)
     page.context.close()
 
 

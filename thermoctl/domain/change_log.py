@@ -91,7 +91,7 @@ REASON_VACATION_CANCEL = (
     "Ein vorzeitig beendeter Urlaub wird nicht wiederhergestellt; legen Sie ihn bei Bedarf neu an."
 )
 REASON_FORCE_DRY_RUN = (
-    "Das Scharfschalten ist bewusst keine Rücknahme: Es bleibt ein Handgriff in der "
+    "Das Einschalten der Regelung ist bewusst keine Rücknahme: Es bleibt ein Handgriff in der "
     "Weboberfläche oder über die REST-Schnittstelle."
 )
 
@@ -558,7 +558,7 @@ def force_dry_run(session: Session, actor: Actor, *, reason: str = "") -> Record
                 change_type=FORCE_DRY_RUN,
                 zone=None,
                 object_ref=None,
-                summary=f"Regelung in den Trockenlauf zurückgenommen{suffix}",
+                summary=f"Regelung wieder auf „nur zur Probe“ gestellt{suffix}",
                 changes=[("control_armed", "true", "false")],
                 revertible=False,
                 reason=REASON_FORCE_DRY_RUN,

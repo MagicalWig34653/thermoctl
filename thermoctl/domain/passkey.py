@@ -332,6 +332,24 @@ def remove_passkey(
     )
 
 
+def remove_all_passkeys(session: Session, user_id: int) -> int:
+    """Removes every passkey of an account and returns how many; the caller writes the log.
+
+    A locking read, like `sessions.revoke_all_sessions`: it also sees a passkey another
+    transaction has just registered.
+    """
+    passkeys = session.scalars(
+        select(UserPasskey)
+        .where(UserPasskey.user_id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
+    for passkey in passkeys:
+        session.delete(passkey)
+    session.flush()
+    return len(passkeys)
+
+
 def _client_data(response: dict[str, Any]) -> dict[str, Any]:
     """Reads `clientDataJSON` from the response -- only to find the challenge."""
     raw_entry = (response.get("response") or {}).get("clientDataJSON")

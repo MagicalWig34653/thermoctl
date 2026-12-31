@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { qualityOfLqi } from '$lib/devices/zigbee';
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
   import { Badge } from '$lib/components/ui/badge';
@@ -31,6 +32,8 @@
   );
   const issueCount = $derived((survey.data?.devices ?? []).filter((d) => !d.is_fine).length);
   const tone = (kind: string) => (kind === 'battery' || kind === 'radio' ? 'warn' : kind === 'disabled' ? 'muted' : 'bad');
+
+  const SIGNAL_WORDS = { good: 'gut', fair: 'mittel', weak: 'schwach' } as const;
 </script>
 
 <section aria-labelledby="survey-title" class="grid gap-4" data-testid="survey">
@@ -85,7 +88,7 @@
             <div class="text-sm text-muted-foreground">
               {#if d.last_heard}Zuletzt gehört: {formatInstant(d.last_heard, survey.data.timezone ?? 'UTC')}{/if}
               {#if d.battery_percent !== null}{' '}· Batterie {Math.round(Number(d.battery_percent))} %{/if}
-              {#if d.radio_quality !== null}{' '}· LQI {d.radio_quality}{/if}
+              {#if d.radio_quality !== null}{' '}· Empfang: {SIGNAL_WORDS[qualityOfLqi(Number(d.radio_quality))]}{/if}
             </div>
             <div class="text-sm">
               {#if d.zones.length}<span class="text-muted-foreground">Räume:</span> {d.zones.join(', ')}{:else}<span class="text-muted-foreground">Keinem Raum zugeordnet.</span>{/if}

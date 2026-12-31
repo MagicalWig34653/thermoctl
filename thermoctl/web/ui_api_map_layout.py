@@ -46,9 +46,8 @@ from thermoctl.db.models.map_layout import (
     MapLayoutDefaultNode,
     MapLayoutNode,
 )
-from thermoctl.domain.authz import has_permission, visible_zones
+from thermoctl.domain.authz import has_permission, hidden_device_ids, visible_zones
 from thermoctl.domain.principal import Principal
-from thermoctl.web.ui_api_devices import _hidden_device_ids
 from thermoctl.web.ui_api_rooms import RoomApiError, _RoomsRoute, forbidden
 
 router = APIRouter(
@@ -118,7 +117,7 @@ def _visible_keys(session: Session, principal: Principal) -> frozenset[str]:
     zones = visible_zones(session, principal, "device.read")
     if not zones and not has_permission(principal, "device.read"):
         raise forbidden()
-    hidden = _hidden_device_ids(session, principal)
+    hidden = hidden_device_ids(session, principal)
     keys = {f"zone-{zone.id}" for zone in zones}
     keys.update(
         f"dev-{device_id}"

@@ -232,3 +232,60 @@ def test_put_does_not_hide_other_database_errors(
     monkeypatch.setattr(ui_api_rooms, "update_setpoints", broken)
     assert aufbau.put("22.5").status_code == 500
     assert len(calls) == 1
+
+
+def _step_up(aufbau: Aufbau) -> Any:
+    return aufbau.client.post(
+        f"/ui-api/rooms/{aufbau.zone_id}/setpoint-step",
+        json={"mode_id": aufbau.mode_id, "direction": "up"},
+    )
+
+
+def test_step_gives_a_clear_409_when_the_database_stays_busy(
+    aufbau: Aufbau, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Plus/Minus (card D97A8012): busy on every attempt is a 409 that says to press again,
+    and the stored temperature stays as it was."""
+    from sqlalchemy.exc import OperationalError
+
+    from thermoctl.web import ui_api_rooms
+
+    calls: list[int] = []
+
+    def locked(*args: Any, **kwargs: Any) -> None:
+        calls.append(1)
+        raise OperationalError("UPDATE zone_setpoint", {}, sqlite3.OperationalError(
+            "database is locked"
+        ))
+
+    monkeypatch.setattr(ui_api_rooms, "step_setpoint", locked)
+    before = aufbau.stored()
+    response = _step_up(aufbau)
+    assert response.status_code == 409, response.text
+    body = response.json()
+    assert body["code"] == "database_busy"
+    assert "Datenbank war gerade belegt" in body["detail"]
+    assert "noch einmal drücken" in body["detail"]
+    assert len(calls) == 2
+    assert aufbau.stored() == before
+
+
+def test_step_does_not_hide_other_database_errors(
+    aufbau: Aufbau, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only collisions are repeated; any other database error stays an error."""
+    from sqlalchemy.exc import OperationalError
+
+    from thermoctl.web import ui_api_rooms
+
+    calls: list[int] = []
+
+    def broken(*args: Any, **kwargs: Any) -> None:
+        calls.append(1)
+        raise OperationalError("UPDATE zone_setpoint", {}, sqlite3.OperationalError(
+            "no such table: zone_setpoint"
+        ))
+
+    monkeypatch.setattr(ui_api_rooms, "step_setpoint", broken)
+    assert _step_up(aufbau).status_code == 500
+    assert len(calls) == 1

@@ -148,7 +148,7 @@ def test_wrong_channels_are_refused_reported_and_removable(
         "Nicht gesendet: Wandanzeige Flur (alt) ist in Zone „Bad“ als Aktor eingetragen"
     )
     expect(orphaned).to_contain_text(
-        "Ausweg: In der Gerätekarte die Linie „Bad: Heizbefehl → Wandanzeige Flur (alt)“ trennen"
+        "Ausweg: Unter „Geräte & Zuordnung“ bei „Wandanzeige Flur (alt)“ die Rolle Aktor in Zone „Bad“ entfernen"
     )
     expect(orphaned).to_contain_text("wirkt wieder, sobald")
     _no_sideways_scroll(page)

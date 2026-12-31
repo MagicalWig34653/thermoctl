@@ -25,3 +25,19 @@ pub fn difference_with(value: Decimal, places: u32) -> String {
 pub fn percent(value: Decimal) -> String {
     physical(value, 1, "%")
 }
+
+/// A duration in the largest unit it divides into (`number_text.duration_text`).
+pub fn duration(seconds: i64) -> String {
+    for (factor, one, many) in [
+        (86_400, "Tag", "Tage"),
+        (3_600, "Stunde", "Stunden"),
+        (60, "Minute", "Minuten"),
+        (1, "Sekunde", "Sekunden"),
+    ] {
+        if seconds != 0 && seconds % factor == 0 {
+            let count = seconds / factor;
+            return format!("{count} {}", if count == 1 { one } else { many });
+        }
+    }
+    format!("{seconds} Sekunden")
+}

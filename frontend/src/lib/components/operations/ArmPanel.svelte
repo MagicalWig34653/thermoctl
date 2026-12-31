@@ -59,7 +59,7 @@
 <section class="max-w-[820px] rounded-xl border bg-card p-5" aria-labelledby="arm-title" data-testid="arm-panel">
   <h2 id="arm-title" class="ops-h2">Freigabe ändern</h2>
   <p class="ops-lead">
-    Das ändert nur die gespeicherte Freigabe. Die Sendefreigabe ändert sich dadurch nicht. <span data-testid="arm-latch-note">{SENDING_LATCH_NOTE}</span>
+    Das ändert nur den gespeicherten Schalter. Ob Befehle an die Geräte gehen, ändert sich dadurch nicht sofort. <span data-testid="arm-latch-note">{SENDING_LATCH_NOTE}</span>
   </p>
 
   {#if !open}
@@ -76,10 +76,10 @@
       novalidate
       data-testid="arm-form"
     >
-      <h3 class="text-base">{target ? 'Regelung scharf schalten' : 'Zurück in den Trockenlauf'}</h3>
+      <h3 class="text-base">{target ? 'Regelung einschalten' : 'Zurück: nur zur Probe'}</h3>
       {#if target}
         <Notice tone="warn">
-          Nach der Freigabe sendet die Regelung echte Befehle an die Heizung, sobald der Sende-Riegel offen ist – für MQTT und für Meross. Das geschieht erst nach einem Neustart des Dienstes.
+          Danach sendet die Regelung echte Befehle an die Heizung – über MQTT und über Meross. Das geschieht erst nach einem Neustart des Dienstes.
         </Notice>
       {/if}
       <div>
@@ -93,7 +93,7 @@
           bind:value={reason}
           aria-invalid={errorAt(saver.failure, 'reason') ? 'true' : undefined}
           aria-describedby={errorAt(saver.failure, 'reason') ? 'arm-reason-error' : undefined}
-          placeholder={target ? 'Worauf stützt sich die Freigabe?' : 'Warum zurück in den Trockenlauf?'}
+          placeholder={target ? 'Worauf stützt sich die Entscheidung?' : 'Warum zurück auf nur zur Probe?'}
         ></textarea>
         {#if errorAt(saver.failure, 'reason')}<p id="arm-reason-error" class="mt-1 mb-0 text-sm text-destructive">{errorAt(saver.failure, 'reason')}</p>{/if}
       </div>

@@ -4,7 +4,7 @@
 import type { Api } from '../api';
 import { buildQuery } from '../history/reports';
 import type {
-  CheckVerdict, CommandLog, ConnectResult, Controllers, DeviceMap, FlowZone, LayoutBody, Plant, ServerLayout, Survey,
+  CommandLog, Controllers, DeviceMap, FlowZone, LayoutBody, Plant, ServerLayout, Survey,
   ZoneDevices,
 } from './types';
 
@@ -20,12 +20,6 @@ export function createDevicesClient(api: Api) {
     resetLayout: () => api.delete<ServerLayout>(LAYOUT),
     saveDefaultLayout: (body: LayoutBody) => api.put<ServerLayout>(`${LAYOUT}/default`, body),
     removeDefaultLayout: () => api.delete<ServerLayout>(`${LAYOUT}/default`),
-    check: (from: string, to: string) =>
-      api.get<CheckVerdict>(`/ui-api/devices/map/check${buildQuery({ from_id: from, to_id: to })}`),
-    connect: (from: string, to: string) =>
-      api.post<ConnectResult>('/ui-api/devices/map/connect', { from_id: from, to_id: to }),
-    disconnect: (connectionId: string) =>
-      api.post<ConnectResult>('/ui-api/devices/map/disconnect', { connection_id: connectionId }),
     zoneDevices: (id: number) => api.get<ZoneDevices>(zone(id)),
     assign: (id: number, deviceId: number, roleCode: string) =>
       api.post<ZoneDevices>(`${zone(id)}/assign`, { device_id: deviceId, role_code: roleCode }),

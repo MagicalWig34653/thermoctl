@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { Search } from '@lucide/svelte';
   import { useApp } from '$lib/context';
+  import { SOURCE_URL } from '$lib/source';
   import { Button } from '$lib/components/ui/button';
   import SourceLink from '$lib/components/shell/SourceLink.svelte';
   import Notice from '$lib/components/rooms/Notice.svelte';
@@ -158,6 +159,11 @@
                   </div>
                   <p class="mt-1 mb-2 font-medium">{entry.short}</p>
                   <p class="m-0 text-sm text-muted-foreground">{entry.explanation}</p>
+                  {#if entry.doc}
+                    <p class="mt-2 mb-0 text-sm">
+                      <a class="underline" href={`${SOURCE_URL}/blob/main/docs/${entry.doc}`} target="_blank" rel="noopener noreferrer" aria-label={`Anleitung: ${entry.term}`}>Anleitung</a>
+                    </p>
+                  {/if}
                   {#if entry.synonyms.length > 0}
                     <p class="mt-2 mb-0 text-xs text-muted-foreground">Auch: {entry.synonyms.join(', ')}</p>
                   {/if}

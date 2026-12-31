@@ -31,7 +31,7 @@
   {:else}
     <div class="text-3xl leading-none font-semibold tabular-nums" aria-label={`Heizzeit gesamt ${formatDuration(zone.seconds_total)}`}>{formatDuration(zone.seconds_total)}</div>
     <p class="m-0 text-xs text-muted-foreground">
-      Ø {formatDuration(zone.days.length ? zone.seconds_total / zone.days.length : 0)} pro Tag{data.control_armed ? '' : ' · Entscheidungen der Regelung im Trockenlauf'}
+      Ø {formatDuration(zone.days.length ? zone.seconds_total / zone.days.length : 0)} pro Tag{data.control_armed ? '' : ' · Entscheidungen der Regelung nur zur Probe'}
     </p>
     <div class="flex h-8 items-end gap-px" aria-hidden="true">
       {#each zone.days as d (d.day)}

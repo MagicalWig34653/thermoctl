@@ -52,7 +52,7 @@ def test_request_topic_follows_the_base() -> None:
 
 
 def test_healthy_network_is_summarised() -> None:
-    parsed = zm.parse_response(fixture("gesund.json"))
+    parsed = zm.parse_response(fixture("healthy.json"))
     assert isinstance(parsed, zm.NetworkMap)
     assert parsed.summary == zm.Summary(
         nodes=7, routers=2, end_devices=4, links=7, weak_links=0, weak_nodes=0
@@ -75,7 +75,7 @@ def test_healthy_network_is_summarised() -> None:
 
 
 def test_both_directions_become_one_link_with_the_minimum() -> None:
-    parsed = zm.parse_response(fixture("gesund.json"))
+    parsed = zm.parse_response(fixture("healthy.json"))
     assert isinstance(parsed, zm.NetworkMap)
     by_pair = {frozenset((link.source, link.target)): link for link in parsed.links}
     assert len(by_pair) == len(parsed.links) == 7
@@ -92,7 +92,7 @@ def test_both_directions_become_one_link_with_the_minimum() -> None:
 
 
 def test_weak_end_device_and_orphan_are_flagged() -> None:
-    parsed = zm.parse_response(fixture("schwach_und_verwaist.json"))
+    parsed = zm.parse_response(fixture("weak_and_orphaned.json"))
     assert isinstance(parsed, zm.NetworkMap)
     assert parsed.summary == zm.Summary(
         nodes=5, routers=1, end_devices=3, links=3, weak_links=1, weak_nodes=2
@@ -111,7 +111,7 @@ def test_weak_end_device_and_orphan_are_flagged() -> None:
 
 
 def test_error_response_is_recognised() -> None:
-    parsed = zm.parse_response(fixture("fehler.json"))
+    parsed = zm.parse_response(fixture("error.json"))
     assert parsed == zm.ZigbeeMapError(
         "Failed to execute networkmap: Coordinator busy", source="zigbee2mqtt"
     )
@@ -139,7 +139,7 @@ def test_own_errors_name_thermoctl_as_source() -> None:
 
 
 def test_defective_fields_are_skipped_not_fatal() -> None:
-    parsed = zm.parse_response(fixture("defekt.json"))
+    parsed = zm.parse_response(fixture("broken.json"))
     assert isinstance(parsed, zm.NetworkMap)
     nodes = {n.id: n for n in parsed.nodes}
     # Ohne Adresse und Nicht-Objekte entfallen; fehlender Name fällt auf die Adresse zurück.
@@ -267,7 +267,7 @@ def test_state_walks_none_requested_ok() -> None:
     state.mark_requested()
     assert state.status() == "requested"
     clock.advance(10)
-    assert state.accept(fixture("gesund.json")) is True
+    assert state.accept(fixture("healthy.json")) is True
     assert state.status() == "ok"
     assert state.taken_at == clock.now and state.error is None
     assert state.snapshot is not None and state.snapshot.summary.nodes == 7
@@ -298,7 +298,7 @@ def test_throttle_is_300_seconds() -> None:
     assert state.retry_after_s() == 0
 
 
-@pytest.mark.parametrize("then", ["fehler.json", "gesund.json"])
+@pytest.mark.parametrize("then", ["error.json", "healthy.json"])
 def test_error_code_of_a_size_error_is_reset_by_the_next_answer(then: str) -> None:
     """Der Code `response_too_large` gilt nur, solange der Größenfehler der letzte Stand ist: Eine
     folgende Fehlerantwort von Zigbee2MQTT oder eine gültige Karte setzt ihn zurück (sonst erklärte
@@ -308,26 +308,26 @@ def test_error_code_of_a_size_error_is_reset_by_the_next_answer(then: str) -> No
     assert state.error_code == zm.TOO_LARGE_CODE
     assert state.accept(fixture(then)) is True
     assert state.error_code is None
-    expected = ("zigbee2mqtt", "error") if then == "fehler.json" else (None, "ok")
+    expected = ("zigbee2mqtt", "error") if then == "error.json" else (None, "ok")
     assert (state.error_source, state.status()) == expected
 
 
 def test_error_keeps_the_older_valid_map() -> None:
     clock = Clock()
     state = zm.ZigbeeMapState(clock=clock)
-    state.accept(fixture("gesund.json"))
+    state.accept(fixture("healthy.json"))
     taken = state.taken_at
     clock.advance(400)
     state.mark_requested()
     clock.advance(5)
-    assert state.accept(fixture("fehler.json")) is True
+    assert state.accept(fixture("error.json")) is True
     assert state.status() == "error"
     assert state.error == "Failed to execute networkmap: Coordinator busy"
     assert state.error_source == "zigbee2mqtt" and state.error_code is None
     assert state.snapshot is not None and state.taken_at == taken
     clock.advance(400)
     state.mark_requested()
-    state.accept(fixture("schwach_und_verwaist.json"))
+    state.accept(fixture("weak_and_orphaned.json"))
     assert state.status() == "ok" and state.error is None and state.error_source is None
     assert state.error_code is None
 
@@ -335,7 +335,7 @@ def test_error_keeps_the_older_valid_map() -> None:
 def test_broken_payload_destroys_nothing() -> None:
     clock = Clock()
     state = zm.ZigbeeMapState(clock=clock)
-    state.accept(fixture("gesund.json"))
+    state.accept(fixture("healthy.json"))
     before = (state.snapshot, state.taken_at, state.error)
     clock.advance(1)
     assert state.accept(b"kaputt{") is False
@@ -345,7 +345,7 @@ def test_broken_payload_destroys_nothing() -> None:
 
 def test_response_without_request_is_still_taken() -> None:
     state = zm.ZigbeeMapState(clock=Clock())
-    assert state.accept(fixture("gesund.json")) is True
+    assert state.accept(fixture("healthy.json")) is True
     assert state.status() == "ok"
 
 
@@ -354,7 +354,7 @@ def test_unanswered_request_times_out_but_the_old_map_stays_ok() -> None:
     clock = Clock()
     state = zm.ZigbeeMapState(clock=clock)
     assert state.request_timed_out() is False
-    state.accept(fixture("gesund.json"))
+    state.accept(fixture("healthy.json"))
     clock.advance(10)
     state.mark_requested()
     clock.advance(179)
@@ -369,7 +369,7 @@ def test_answer_after_the_request_clears_the_timeout() -> None:
     state.mark_requested()
     clock.advance(500)
     assert state.request_timed_out() is True and state.status() == "none"
-    state.accept(fixture("gesund.json"))
+    state.accept(fixture("healthy.json"))
     assert state.request_timed_out() is False
     state.mark_requested()
     clock.advance(200)
@@ -393,9 +393,9 @@ def test_oversized_payload_is_an_error_and_keeps_the_old_map(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     state = zm.ZigbeeMapState(clock=Clock())
-    state.accept(fixture("gesund.json"))
+    state.accept(fixture("healthy.json"))
     padding = b" " * (zm.MAX_PAYLOAD_BYTES + 1)
-    assert state.accept(fixture("gesund.json") + padding) is True
+    assert state.accept(fixture("healthy.json") + padding) is True
     assert state.error == zm.TOO_LARGE_MESSAGE == "Antwort zu groß"
     assert state.error_source == "thermoctl"
     assert state.error_code == "response_too_large"
@@ -405,7 +405,7 @@ def test_oversized_payload_is_an_error_and_keeps_the_old_map(
 
 
 def test_payload_exactly_at_the_size_limit_is_still_parsed() -> None:
-    payload = fixture("gesund.json")
+    payload = fixture("healthy.json")
     payload += b" " * (zm.MAX_PAYLOAD_BYTES - len(payload))
     assert isinstance(zm.parse_response(payload), zm.NetworkMap)
 

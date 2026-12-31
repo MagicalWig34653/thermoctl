@@ -645,7 +645,7 @@ def build_mapping_map(
             tooltip = _tooltip("in", kind, prop.name)
             display = is_display(device.id, prop)
             technical = False
-            label = prop.name
+            label = "Sollwert" if prop.name == "occupied_heating_setpoint" else prop.name
             if display:
                 # Kein Bediengerät nötig: Verbinden macht das Gerät dazu (Rolle, nie Aktor).
                 blocked = DISPLAY_ACTUATOR_REASON if device.id in actuator_anywhere else None

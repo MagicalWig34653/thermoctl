@@ -795,7 +795,7 @@ def test_the_device_card_says_that_a_setpoint_waits_for_the_armed_plant(session:
     state = display_state(session, channel, kind, MONDAY_EIGHT, None)
 
     assert state.state == "not_sent"
-    assert "Trockenlauf" in state.text
+    assert "Nur zur Probe" in state.text
 
 
 @pytest.mark.anyio

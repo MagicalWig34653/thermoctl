@@ -3,12 +3,13 @@
   import { ArrowRight, Sun } from '@lucide/svelte';
   import { useApp } from '$lib/context';
   import { appHref } from '$lib/paths';
+  import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
-  import { formatTemperature } from '$lib/rooms/decimal';
+  import { decimalComma, formatTemperature } from '$lib/rooms/decimal';
   import { createSettingsStore } from '$lib/operations/settings.svelte';
   import { createSaver } from '$lib/operations/saver.svelte';
   import {
-    defaultsPayload, errorAt, fromInput, generalError, sameNumber, solarExample, toInput,
+    defaultsPayload, errorAt, fromInput, generalError, sameNumber, solarExample,
   } from '$lib/operations/logic';
   import FormCard from './FormCard.svelte';
   import LoadGate from './LoadGate.svelte';
@@ -38,10 +39,10 @@
   function reset() {
     if (!store.data) return;
     enabled = store.data.solar.enabled;
-    latitude = toInput(store.data.solar.latitude ?? '');
-    longitude = toInput(store.data.solar.longitude ?? '');
-    maxText = toInput(fieldOf(MAX)?.value ?? '');
-    aheadText = toInput(fieldOf(AHEAD)?.value ?? '');
+    latitude = decimalComma(store.data.solar.latitude ?? '');
+    longitude = decimalComma(store.data.solar.longitude ?? '');
+    maxText = decimalComma(fieldOf(MAX)?.value ?? '');
+    aheadText = decimalComma(fieldOf(AHEAD)?.value ?? '');
   }
   // Auch beim erneuten Versuch erst füllen, dann zeigen: Das Formular darf nie ohne Werte erscheinen.
   async function load() {
@@ -55,8 +56,8 @@
   const locationDirty = $derived(
     store.data !== null &&
       (enabled !== store.data.solar.enabled ||
-        latitude.trim() !== toInput(store.data.solar.latitude ?? '') ||
-        longitude.trim() !== toInput(store.data.solar.longitude ?? '')),
+        latitude.trim() !== decimalComma(store.data.solar.latitude ?? '') ||
+        longitude.trim() !== decimalComma(store.data.solar.longitude ?? '')),
   );
   const effectDirty = $derived(
     store.data !== null &&
@@ -72,6 +73,34 @@
       store.adopt(result);
       reset();
     } else if (locationSaver.failure?.field) document.getElementById(`solar-${locationSaver.failure.field}`)?.focus();
+  }
+  // The button only fills the two fields; saving stays a separate, visible step.
+  let locating = $state(false);
+  let locationNote = $state<{ tone: 'info' | 'warn'; text: string } | null>(null);
+  function useDeviceLocation() {
+    const byHand = 'Bitte Breiten- und Längengrad eintragen.';
+    if (!window.isSecureContext || !navigator.geolocation) {
+      locationNote = { tone: 'warn', text: `Den Standort gibt der Browser nur über eine gesicherte Verbindung (https) frei. ${byHand}` };
+      return;
+    }
+    locating = true;
+    locationNote = null;
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        locating = false;
+        latitude = decimalComma(coords.latitude.toFixed(2));
+        longitude = decimalComma(coords.longitude.toFixed(2));
+        locationNote = { tone: 'info', text: 'Standort übernommen. Er gilt erst nach „Aktivierung speichern“.' };
+      },
+      (error) => {
+        locating = false;
+        locationNote = {
+          tone: 'warn',
+          text: `${error.code === error.PERMISSION_DENIED ? 'Der Browser hat den Standort nicht freigegeben.' : 'Der Standort ließ sich nicht bestimmen.'} ${byHand}`,
+        };
+      },
+      { timeout: 10_000 },
+    );
   }
   async function saveEffect() {
     if (!store.data) return;
@@ -91,7 +120,7 @@
   const example = $derived(solarExample(maxText));
   const maxField = $derived(fieldOf(MAX));
   const aheadField = $derived(fieldOf(AHEAD));
-  const range = (f: { minimum: string; maximum: string } | undefined) => (f ? `Erlaubt: ${toInput(f.minimum)} bis ${toInput(f.maximum)}` : null);
+  const range = (f: { minimum: string; maximum: string } | undefined) => (f ? `Erlaubt: ${decimalComma(f.minimum)} bis ${decimalComma(f.maximum)}` : null);
 </script>
 
 <OpsPage title="Sonnenabsenkung" description="Sonnenwärme mitdenken: Vor sonnigen Stunden wird der Sollwert etwas abgesenkt, damit nicht unnötig geheizt wird.">
@@ -101,6 +130,12 @@
         <ToggleRow id="solar-enabled" label="Sonnenabsenkung nutzen" description={enabled ? 'Eingeschaltet' : 'Ausgeschaltet'} bind:checked={enabled} disabled={!store.data.may_edit} error={errorAt(locationSaver.failure, 'enabled')} />
         {#if enabled && latitude.trim() === '' && longitude.trim() === ''}
           <Notice tone="warn">Die Sonnenabsenkung ist eingeschaltet, aber es ist kein Standort eingetragen.</Notice>
+        {/if}
+        {#if store.data.may_edit}
+          <Button variant="outline" class="min-h-11 w-full" disabled={locating} onclick={useDeviceLocation}>
+            {locating ? 'Standort wird bestimmt …' : 'Standort dieses Geräts übernehmen'}
+          </Button>
+          {#if locationNote}<div role="status"><Notice tone={locationNote.tone}>{locationNote.text}</Notice></div>{/if}
         {/if}
         <NumField id="solar-latitude" label="Breitengrad" unit="°" bind:value={latitude} disabled={!store.data.may_edit} hint="Von −90 (Süd) bis 90 (Nord), zum Beispiel 52,52." error={errorAt(locationSaver.failure, 'latitude')} />
         <NumField id="solar-longitude" label="Längengrad" unit="°" bind:value={longitude} disabled={!store.data.may_edit} hint="Von −180 (West) bis 180 (Ost), zum Beispiel 13,40." error={errorAt(locationSaver.failure, 'longitude')} />

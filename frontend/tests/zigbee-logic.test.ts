@@ -126,7 +126,7 @@ test('Abruf ohne Ergebnis (Abnahme Runde 8): kurz, die Handlung zuerst, Weg und 
   // Sicher ist nur: nach 180 s kein verwertbares Ergebnis. Der Hinweis behauptet keine Ursache,
   // sondern sagt, was zu prüfen ist, und wo.
   const HEAD = 'Kein Ergebnis nach drei Minuten.';
-  const DO = 'Prüfen, ob Zigbee2MQTT läuft und denselben Broker und dasselbe Basis-Topic nutzt wie thermoctl (';
+  const DO = 'Prüfen, ob Zigbee2MQTT läuft und Broker und Sammelname der Meldungen wie thermoctl nutzt (';
   // Kommt die Karte doch noch, nimmt der Server sie an und die Seite lädt sie von selbst (pollIntervalMs).
   const AGAIN = 'dann erneut abrufen. Kommt die Karte später, erscheint sie hier von selbst.';
   const OLDER = 'Angezeigt wird die ältere Karte.';

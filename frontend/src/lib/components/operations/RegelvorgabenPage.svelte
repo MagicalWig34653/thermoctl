@@ -1,18 +1,23 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
+  import { decimalComma } from '$lib/rooms/decimal';
   import { createSettingsStore } from '$lib/operations/settings.svelte';
   import { createSaver } from '$lib/operations/saver.svelte';
   import {
-    defaultsPayload, dirtyFields, draftFromFields, errorAt, generalError,
+    defaultsPayload, dirtyFields, draftFromFields, errorAt, generalError, sameNumber,
   } from '$lib/operations/logic';
+  import { withoutSecondsSuffix } from '$lib/operations/duration';
+  import { timeZoneOptions } from '$lib/operations/timezones';
   import type { NumberField } from '$lib/operations/types';
+  import DurationField from './DurationField.svelte';
   import FormCard from './FormCard.svelte';
   import LoadGate from './LoadGate.svelte';
   import FieldGroup from './FieldGroup.svelte';
   import NumField from './NumField.svelte';
   import OpsPage from './OpsPage.svelte';
   import SaveRow from './SaveRow.svelte';
+  import ToggleRow from './ToggleRow.svelte';
 
   // Regelvorgaben der Anlage. Der Server verlangt alle Felder und die Zeitzone in einem Aufruf;
   // die beiden Sonnenfelder gehören zur Sonnenabsenkung und werden dort bearbeitet, hier aber
@@ -24,6 +29,7 @@
   let timezone = $state('');
   let ready = $state(false);
 
+  const UNTIL_SWITCH = 'temporary_setpoint_until_next_switch';
   const SOLAR = ['default_solar_setback_max_k', 'solar_setback_lookahead_hours'];
   const GROUPS: { title: string; help?: string; names: string[] }[] = [
     { title: 'Schaltverhalten', help: 'hysteresis', names: ['default_hysteresis_k', 'default_min_on_seconds', 'default_min_off_seconds'] },
@@ -56,6 +62,7 @@
     dirtyFields(shown, draft).length > 0 || (store.data !== null && timezone.trim() !== store.data.timezone),
   );
   const placed = $derived(new Set([...shown.map((f) => f.name), 'timezone']));
+  const zones = $derived(timeZoneOptions(store.data?.timezone ?? ''));
 
   async function submit() {
     if (!store.data) return;
@@ -74,10 +81,46 @@
     }
   }
 
-  const hint = (f: NumberField) => `Erlaubt: ${f.minimum.replace('.', ',')} bis ${f.maximum.replace('.', ',')}`;
+  const hint = (f: NumberField) => `Erlaubt: ${decimalComma(f.minimum)} bis ${decimalComma(f.maximum)}`;
   const helpFor = (name: string) =>
     name === 'default_hysteresis_k' ? 'hysteresis' : name === 'default_min_on_seconds' || name === 'default_min_off_seconds' ? 'min_times' : undefined;
 </script>
+
+{#snippet control(field: NumberField)}
+  {@const id = `rv-${field.name}`}
+  {#if field.name === UNTIL_SWITCH}
+    <ToggleRow
+      {id}
+      label="Sollwertrad: Übersteuerung endet an der nächsten Schaltung"
+      description="Aus: Die Übersteuerung endet nach einer festen Dauer."
+      bind:checked={() => sameNumber(draft[field.name], '1'), (on) => (draft[field.name] = on ? '1' : '0')}
+      disabled={!store.data?.may_edit}
+      error={errorAt(saver.failure, field.name)}
+    />
+  {:else if field.name.endsWith('_seconds')}
+    <DurationField
+      {id}
+      label={withoutSecondsSuffix(field.label)}
+      bind:value={draft[field.name]}
+      minimum={field.minimum}
+      maximum={field.maximum}
+      help={helpFor(field.name)}
+      disabled={!store.data?.may_edit}
+      error={errorAt(saver.failure, field.name)}
+    />
+  {:else}
+    <NumField
+      {id}
+      label={field.label}
+      bind:value={draft[field.name]}
+      inputmode={field.integer ? 'numeric' : 'decimal'}
+      disabled={!store.data?.may_edit}
+      help={helpFor(field.name)}
+      hint={hint(field)}
+      error={errorAt(saver.failure, field.name)}
+    />
+  {/if}
+{/snippet}
 
 <OpsPage title="Regelvorgaben" description="Vorgaben für die ganze Anlage. Räume übernehmen sie, solange sie keinen eigenen Wert haben.">
   <LoadGate loaded={ready && store.data !== null} loading={store.loading || !ready} failure={store.failure} onretry={load}>
@@ -88,16 +131,7 @@
           {#if members.length}
             <FieldGroup id={`rv-g${gi}`} title={group.title}>
               {#each members as field (field.name)}
-                <NumField
-                  id={`rv-${field.name}`}
-                  label={field.label}
-                  bind:value={draft[field.name]}
-                  inputmode={field.integer ? 'numeric' : 'decimal'}
-                  disabled={!store.data.may_edit}
-                  help={helpFor(field.name)}
-                  hint={hint(field)}
-                  error={errorAt(saver.failure, field.name)}
-                />
+                {@render control(field)}
               {/each}
             </FieldGroup>
           {/if}
@@ -105,12 +139,26 @@
         {#if rest.length}
           <FieldGroup id="rv-rest" title="Weitere Vorgaben">
             {#each rest as field (field.name)}
-              <NumField id={`rv-${field.name}`} label={field.label} bind:value={draft[field.name]} inputmode={field.integer ? 'numeric' : 'decimal'} disabled={!store.data.may_edit} hint={hint(field)} error={errorAt(saver.failure, field.name)} />
+              {@render control(field)}
             {/each}
           </FieldGroup>
         {/if}
         <FieldGroup id="rv-zone" title="Zeitzone">
-          <NumField id="rv-timezone" label="Zeitzone der Anlage" bind:value={timezone} inputmode="text" disabled={!store.data.may_edit} hint="Name der Zeitzone, zum Beispiel Europe/Berlin. Wochenpläne und Anzeigen richten sich danach." error={errorAt(saver.failure, 'timezone')} />
+          <div>
+            <label class="mb-1 flex min-h-8 items-center text-sm font-medium" for="rv-timezone">Zeitzone der Anlage</label>
+            <select id="rv-timezone" class="h-11 w-full rounded-lg border bg-background px-3 text-base md:text-sm" bind:value={timezone} disabled={!store.data.may_edit} aria-describedby="rv-timezone-hint" aria-invalid={errorAt(saver.failure, 'timezone') ? 'true' : undefined}>
+              {#each zones.common as zone (zone.value)}
+                <option value={zone.value}>{zone.label}</option>
+              {/each}
+              <optgroup label="Weitere Zeitzonen">
+                {#each zones.other as zone (zone.value)}
+                  <option value={zone.value}>{zone.label}</option>
+                {/each}
+              </optgroup>
+            </select>
+            <p id="rv-timezone-hint" class="mt-1 mb-0 text-xs text-muted-foreground">Aus der Liste wählen. Wochenpläne und Anzeigen richten sich danach.</p>
+            {#if errorAt(saver.failure, 'timezone')}<p class="mt-1 mb-0 text-sm text-destructive">{errorAt(saver.failure, 'timezone')}</p>{/if}
+          </div>
         </FieldGroup>
         {#if store.data.may_edit}
           <SaveRow {saver} {dirty} label="Regelvorgaben speichern" onsave={submit} onreset={reset} general={generalError(saver.failure, (f) => placed.has(f))} />

@@ -6,7 +6,7 @@
   import { formatInstant } from '$lib/rooms/logic';
   import DeviceCommandsPanel from '$lib/components/devices/DeviceCommandsPanel.svelte';
   import { createQuery } from '$lib/history/query.svelte';
-  import { AUDIT_TEXT_MAX, auditQuery, buildQuery, emptyListText, classifyRevertError, type RevertOutcome } from '$lib/history/reports';
+  import { AUDIT_TEXT_MAX, auditQuery, buildQuery, changeTypeLabel, temperatureCommas, fieldLabel, fieldValue, emptyListText, classifyRevertError, type RevertOutcome } from '$lib/history/reports';
   import type { Audit, Change, Changes, RevertResult } from '$lib/history/types';
 
   const { api, prefix } = useApp();
@@ -99,6 +99,7 @@
 
   const when = (iso: string, zone: string) => formatInstant(iso, zone);
   const who = (c: Change) => c.user_name ?? c.token_name ?? '—';
+  const sourceLabel = (code: string) => changes.data?.sources.find((s) => s.code === code)?.label ?? code;
 </script>
 
 <header class="mb-6">
@@ -141,7 +142,7 @@
     <label class="grid gap-1 text-sm"><span class="text-muted-foreground">Art</span>
       <select class="h-9 rounded-lg border bg-background px-2" bind:value={changeType} onchange={resetPages}>
         <option value="">Alle</option>
-        {#each changes.data?.change_types ?? [] as t (t)}<option value={t}>{t}</option>{/each}
+        {#each changes.data?.change_types ?? [] as t (t)}<option value={t}>{changeTypeLabel(t)}</option>{/each}
       </select></label>
     <label class="flex items-center gap-2 self-end pb-1.5 text-sm">
       <input type="checkbox" class="size-4" bind:checked={hideReverted} onchange={resetPages} /> Zurückgenommene ausblenden</label>
@@ -198,7 +199,7 @@
                 <td class="px-3 py-2">{e.actor ?? '—'}</td>
                 <td class="px-3 py-2">{e.action}</td>
                 <td class="px-3 py-2">{e.object_type}{e.object_id ? ` ${e.object_id}` : ''}</td>
-                <td class="px-3 py-2">{e.summary}</td>
+                <td class="px-3 py-2">{temperatureCommas(e.summary)}</td>
                 <td class="px-3 py-2 text-right">
                   <Button variant="ghost" size="sm" aria-expanded={openId === e.id} aria-controls={`audit-detail-${e.id}`} onclick={() => (openId = openId === e.id ? null : e.id)}>{openId === e.id ? 'Zuklappen' : 'Details'}</Button>
                 </td>
@@ -213,7 +214,7 @@
                       <dt class="text-muted-foreground">Benutzer</dt><dd class="m-0">{e.actor ?? '—'}</dd>
                       <dt class="text-muted-foreground">Aktion</dt><dd class="m-0">{e.action}</dd>
                       <dt class="text-muted-foreground">Objekt</dt><dd class="m-0">{e.object_type}{e.object_id ? ` ${e.object_id}` : ''}</dd>
-                      <dt class="text-muted-foreground">Beschreibung</dt><dd class="m-0">{e.summary}</dd>
+                      <dt class="text-muted-foreground">Beschreibung</dt><dd class="m-0">{temperatureCommas(e.summary)}</dd>
                       <dt class="text-muted-foreground">Einzelheiten</dt>
                       <dd class="m-0">{#if e.detail}<pre class="m-0 whitespace-pre-wrap break-words font-mono text-xs">{e.detail}</pre>{:else}—{/if}</dd>
                     </dl>
@@ -258,11 +259,11 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm text-muted-foreground">
-                  {when(c.occurred_at, data.timezone)} · {who(c)} · {c.source}{c.zone_name ? ` · ${c.zone_name}` : ''}
+                  {when(c.occurred_at, data.timezone)} · {who(c)} · {sourceLabel(c.source)}{c.zone_name ? ` · ${c.zone_name}` : ''}
                 </div>
-                <h2 class="m-0 text-base">{c.summary}</h2>
-                <div class="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  <span class="rounded-md bg-muted px-1.5 py-0.5">{c.change_type}</span>
+                <h2 class="m-0 text-base">{temperatureCommas(c.summary)}</h2>
+                <div class="mt-1 flex flex-wrap gap-2 text-xs text-foreground">
+                  <span class="rounded-md bg-muted px-1.5 py-0.5">{changeTypeLabel(c.change_type)}</span>
                   {#if c.reverted_at}<span class="rounded-md bg-muted px-1.5 py-0.5">Zurückgenommen {when(c.reverted_at, data.timezone)}</span>{/if}
                   {#if c.reverts_id}<span class="rounded-md bg-muted px-1.5 py-0.5">Nimmt Änderung {c.reverts_id} zurück</span>{/if}
                   {#if c.forced}<span class="rounded-md bg-amber-500/15 px-1.5 py-0.5">Erzwungen</span>{/if}
@@ -287,7 +288,7 @@
                   <thead><tr class="text-left"><th scope="col" class="pr-4 font-medium">Feld</th><th scope="col" class="pr-4 font-medium">Vorher</th><th scope="col" class="font-medium">Nachher</th></tr></thead>
                   <tbody>
                     {#each c.fields as f (f.field)}
-                      <tr><th scope="row" class="pr-4 text-left font-normal">{f.field}</th><td class="pr-4">{f.before ?? '—'}</td><td>{f.after ?? '—'}</td></tr>
+                      <tr><th scope="row" class="pr-4 text-left font-normal">{fieldLabel(f.field)}</th><td class="pr-4">{fieldValue(f.before, data.timezone)}</td><td>{fieldValue(f.after, data.timezone)}</td></tr>
                     {/each}
                   </tbody>
                 </table>

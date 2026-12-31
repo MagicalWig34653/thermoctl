@@ -304,7 +304,7 @@ gegen beide Datenbanken geprüft; was noch an der echten Anlage nachzuweisen ist
       Add-on-Optionen in `THERMOCTL_*`-Umgebungsvariablen
       (`docker/thermoctl_optionen.py`), automatische Rechteanpassung beim Start für die
       root-eigene `/data/options.json` des Supervisors, Lauf unter einem beliebigen
-      Ingress-Pfadpräfix, und `tools/env_nach_addon.py` für den Umstieg von einer
+      Ingress-Pfadpräfix, und `tools/env_to_addon.py` für den Umstieg von einer
       bestehenden `docker compose`-Installation. Details in [STATUS.md](STATUS.md).
 - [x] **Homebridge-Anbindung** — Zonen lassen sich über den `mqtt-thing`-Zusatz gegen
       dieselben MQTT-Topics wie Home Assistant in Apple Home anzeigen und bedienen,

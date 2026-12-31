@@ -1,7 +1,7 @@
 """Marker migration for release 0.38.1
 
 No schema change since 0.38.0. Every release still needs its own Alembic head, by which
-the rollback base recognizes it (tools/freigabe_pruefung.py).
+the rollback base recognizes it (tools/release_check.py).
 
 Revision ID: 6a1e4c9d7b35
 Revises: d3a9f1c7b5e2

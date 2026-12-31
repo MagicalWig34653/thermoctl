@@ -136,7 +136,7 @@ class Zigbee2MqttValve:
         payload = json.dumps({"state": "ON" if on else "OFF"})
         message = f"{self._topic} mit Nutzlast {payload}"
         if not switching_allowed(self._session):
-            return SwitchResult(False, f"Trockenlauf, hätte gesendet: {message}")
+            return SwitchResult(False, f"Nur zur Probe, hätte gesendet: {message}")
 
         try:
             self._session.commit()
@@ -214,7 +214,7 @@ class Zigbee2MqttThermostat:
         )
         message = f"{self._topic} mit Nutzlast {payload}"
         if not switching_allowed(self._session):
-            return SwitchResult(False, f"Trockenlauf, hätte gesendet: {message}")
+            return SwitchResult(False, f"Nur zur Probe, hätte gesendet: {message}")
 
         try:
             self._session.commit()
@@ -270,7 +270,7 @@ async def send_emergency_handover(
     topic = f"{base.rstrip('/')}/{device_name}/set"
     message = f"{topic} mit Nutzlast {payload}"
     if not switching_allowed(session):
-        return SwitchResult(False, f"Trockenlauf, hätte gesendet: {message}")
+        return SwitchResult(False, f"Nur zur Probe, hätte gesendet: {message}")
 
     try:
         session.commit()
@@ -312,7 +312,7 @@ async def send_emergency_restore(
     topic = f"{base.rstrip('/')}/{device_name}/set"
     message = f"{topic} mit Nutzlast {payload}"
     if not switching_allowed(session):
-        return SwitchResult(False, f"Trockenlauf, hätte gesendet: {message}")
+        return SwitchResult(False, f"Nur zur Probe, hätte gesendet: {message}")
 
     try:
         session.commit()
@@ -411,7 +411,7 @@ class MerossSwitch:
             f"Kanal {self._channel}, Zustand {command}"
         )
         if not self._frozen_switching_allowed or not switching_allowed(self._session):
-            return SwitchResult(False, f"Trockenlauf, hätte gesendet: {message}")
+            return SwitchResult(False, f"Nur zur Probe, hätte gesendet: {message}")
 
         # No signed-in session to switch through -- the periodic sign-in
         # (`services/meross_session.py`) either has not run yet or was rejected by

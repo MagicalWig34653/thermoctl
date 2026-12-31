@@ -1,10 +1,12 @@
+import re
+import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import TypedDict
 from unicodedata import category
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from thermoctl import audit
@@ -14,6 +16,8 @@ from thermoctl.db.models.override import ZoneOverride
 from thermoctl.db.models.schedule import SchedulePoint
 from thermoctl.db.models.state import ShadowDecision
 from thermoctl.db.models.zone import Zone, ZoneSetpoint
+from thermoctl.domain.administration import ConcurrentChange, is_collision
+from thermoctl.domain.dashboard_rooms import add_room_tile
 from thermoctl.domain.principal import Principal
 
 
@@ -59,6 +63,21 @@ def _name_taken(session: Session, name: str, except_zone_id: int | None = None) 
     return session.scalar(query.limit(1)) is not None
 
 
+def technical_name_for(session: Session, display_name: str, limit: int) -> str:
+    """A free technical name derived from the display name ("Büro oben" -> "buero-oben")."""
+    text = display_name.strip().lower()
+    for letter, spelled in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(letter, spelled)
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    base = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:limit].rstrip("-") or "raum"
+    candidate, number = base, 1
+    while _name_taken(session, candidate):
+        number += 1
+        suffix = f"-{number}"
+        candidate = base[: limit - len(suffix)].rstrip("-") + suffix
+    return candidate
+
+
 def create_zone(
     session: Session,
     principal: Principal,
@@ -70,7 +89,12 @@ def create_zone(
     solar_gain_factor: Decimal = Decimal(0),
     source: str = "web",
 ) -> Zone:
-    """Creates the zone and its audit entry atomically, even under a name collision."""
+    """Creates the zone and its audit entry atomically, even under a name collision, and
+    adds the room to the stored overviews.
+
+    Raises `ConcurrentChange` (nothing created, transaction rolled back) if the overviews
+    were written at the same moment.
+    """
     if _name_taken(session, name):
         raise ZoneNameTaken
     zone = Zone(
@@ -97,6 +121,16 @@ def create_zone(
             session.flush()
     except IntegrityError as exc:
         raise ZoneNameTaken from exc
+    try:
+        add_room_tile(session, zone.id)
+    except (OperationalError, IntegrityError) as exc:
+        if not is_collision(exc):
+            raise
+        session.rollback()
+        raise ConcurrentChange(
+            "Gleichzeitig wurde etwas geändert. Der Raum wurde nicht angelegt. "
+            "Bitte erneut versuchen."
+        ) from exc
     return zone
 
 

@@ -251,7 +251,7 @@ def test_source_comparison_average_excludes_echo_and_unusable_rows(session: Sess
     assert comparison.sample_count == 2
     assert comparison.mean_deviation_k == Decimal("0.75")
     assert comparison.suggested_offset_text is not None
-    assert "+0.75" in comparison.suggested_offset_text
+    assert "+0,75 K" in comparison.suggested_offset_text
 
 
 def test_applying_the_suggested_offset_corrects_back_to_the_wall_probe(

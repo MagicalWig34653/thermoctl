@@ -1,5 +1,7 @@
 // Skalen: schöne Temperaturachse und Zeitmarken in der Zeitzone der Anlage.
 
+import { decimalComma } from '../rooms/decimal';
+
 export interface TemperatureScale {
   low: number;
   high: number;
@@ -29,7 +31,7 @@ export function temperatureScale(values: readonly number[], targetTicks = 5): Te
 
 /** Beschriftung einer Temperaturmarke mit Einheit. */
 export function temperatureTickLabel(v: number): string {
-  return `${String(v).replace('.', ',')} °C`;
+  return `${decimalComma(String(v))} °C`;
 }
 
 // -- Zeit -------------------------------------------------------------------------------------

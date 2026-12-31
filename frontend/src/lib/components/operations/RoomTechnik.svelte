@@ -5,11 +5,12 @@
   import { Button } from '$lib/components/ui/button';
   import Notice from '$lib/components/rooms/Notice.svelte';
   import { useApp } from '$lib/context';
+  import { decimalComma } from '$lib/rooms/decimal';
   import { createOperationsClient } from '$lib/operations/client';
   import { createSaver } from '$lib/operations/saver.svelte';
   import {
     buildParametersPatch, draftFromParameters, errorAt, localParameterErrors,
-    opsFailure, patchedFields, piGainWarning, toInput, type OpsFailure, type ParametersDraft,
+    opsFailure, patchedFields, piGainWarning, type OpsFailure, type ParametersDraft,
   } from '$lib/operations/logic';
   import type { RoomParameters } from '$lib/operations/types';
   import InheritField from './InheritField.svelte';
@@ -109,7 +110,7 @@
     saver.failure && !(saver.failure.kind === 'validation' && saver.failure.field && isPlaced(saver.failure.field)) ? saver.failure.message : null,
   );
   const gainWarning = $derived(draft ? piGainWarning(draft.pi.gain_per_k, draft.pi.integral_time_minutes) : null);
-  const range = (l: { minimum: string; maximum: string } | undefined) => (l ? `Erlaubt: ${toInput(l.minimum)} bis ${toInput(l.maximum)}` : null);
+  const range = (l: { minimum: string; maximum: string } | undefined) => (l ? `Erlaubt: ${decimalComma(l.minimum)} bis ${decimalComma(l.maximum)}` : null);
 </script>
 
 {#snippet groupHead(title: string, group: string)}
@@ -223,7 +224,7 @@
               <p id={`${idOf('sensor_failure_profile_id')}-note`} class="mt-1 mb-0 text-xs text-muted-foreground">Wirksam: <strong class="text-foreground">{params.sensor_failure.effective_profile_name}</strong> · {draft.sensor_failure.profile_id === '' && params.sensor_failure.own_profile_id === null ? 'geerbt' : 'Eigenwert'}</p>
               {#if err('sensor_failure_profile_id')}<p class="mt-1 mb-0 text-sm text-destructive">{err('sensor_failure_profile_id')}</p>{/if}
             </div>
-            <NumField id={idOf('sensor_failure_emergency_setpoint_c')} label="Notsollwert" unit="°C" help="emergency_setpoint" bind:value={draft.sensor_failure.emergency_setpoint_c} placeholder={toInput(params.sensor_failure.effective_emergency_setpoint_c)} hint={`Leer = erbt. Wirksam: ${toInput(params.sensor_failure.effective_emergency_setpoint_c)} °C`} error={err('sensor_failure_emergency_setpoint_c')} />
+            <NumField id={idOf('sensor_failure_emergency_setpoint_c')} label="Notsollwert" unit="°C" help="emergency_setpoint" bind:value={draft.sensor_failure.emergency_setpoint_c} placeholder={decimalComma(params.sensor_failure.effective_emergency_setpoint_c)} hint={`Leer = erbt. Wirksam: ${decimalComma(params.sensor_failure.effective_emergency_setpoint_c)} °C`} error={err('sensor_failure_emergency_setpoint_c')} />
           </div>
         </details>
 

@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 from thermoctl.auth.dependencies import csrf_protection, current_principal, get_session
 from thermoctl.db.models.lookup import OperatingMode
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.administration import ConcurrentChange
 from thermoctl.domain.authz import visible_zone, visible_zones
 from thermoctl.domain.glossary import AREAS, default_glossary
 from thermoctl.domain.modes import DomainError
@@ -48,6 +49,7 @@ from thermoctl.domain.zones import (
     ZoneNameTaken,
     create_zone,
     delete_zone,
+    technical_name_for,
     update_zone,
     zone_dependencies,
 )
@@ -145,6 +147,7 @@ class GlossaryEntryOut(BaseModel):
     letter: str
     synonyms: list[str]
     see_also: list[str]
+    doc: str
 
 
 class GlossaryOut(BaseModel):
@@ -270,8 +273,12 @@ def room_form(
 def create_room(body: RoomCreateIn, principal: Prin, session: Sess) -> RoomFormOut:
     """Raum anlegen (`domain.zones.create_zone`)."""
     need(principal, "zone.manage")
-    name = _checked_name(body.name)
     display_name = _checked_display_name(body.display_name)
+    name = (
+        _checked_name(body.name)
+        if body.name.strip()
+        else technical_name_for(session, display_name, NAME_LIMIT)
+    )
     mode_id = _checked_operating_mode(session, body.operating_mode)
     sort_order = _checked_sort_order(body.sort_order)
     try:
@@ -285,6 +292,8 @@ def create_room(body: RoomCreateIn, principal: Prin, session: Sess) -> RoomFormO
         )
     except ZoneNameTaken as exc:
         raise _name_taken() from exc
+    except ConcurrentChange as exc:
+        raise RoomApiError(409, str(exc), "conflict") from exc
     return _room_form(zone)
 
 
@@ -412,6 +421,7 @@ def glossary(_principal: Prin) -> GlossaryOut:
                 letter=entry.letter,
                 synonyms=list(entry.synonyms),
                 see_also=list(entry.see_also),
+                doc=entry.doc,
             )
             for entry in source.entries
         ],

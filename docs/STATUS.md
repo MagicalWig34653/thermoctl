@@ -1,14 +1,36 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-31. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **Aufgeräumt (Karte 774DA837):** Die ungenutzten Bausteine `accordion`, `alert`, `card`, `separator`, `table` und
   `textarea` unter `frontend/src/lib/components/ui/` und die `card`-Regeln in `glow.css` sind gelöscht; vorhanden sind
   `badge`, `button`, `dialog`, `input`, `label`, `switch`, `tabs`.
+- **Konten, Gerätezuordnung, Protokoll (Karte AC558432):** Sperren beendet Sitzungen und entfernt Passkeys und Token
+  dauerhaft; Sperren und Entsperren gehen nur innerhalb der eigenen Rechte. Geräte aus nicht sichtbaren Räumen gelten
+  beim Zuordnen als unbekannt; REST verlangt für geänderte Fühler `device.manage`. „Übersteuerung beenden“ steht auf
+  jedem Weg im Änderungsprotokoll. Der Rust-Port folgt beim Sperren und beim MQTT-Befehl. Die Ereignisseite zeigt Änderungen in Klartext; offen:
+  Aktions- und Objektkürzel im Reiter „Audit-Protokoll“ und übrige Feldnamen unter „Felder“. Offen außerdem:
+  Wer `device.manage` nur für einzelne Räume hat, erreicht seit Karte 404D31D2 keine Seite zum Zuordnen mehr
+  („Geräte & Zuordnung“ verlangt anlagenweites `device.read`).
+- **HIG-Vorschläge (Karte 404D31D2), alle vier gebaut:** Alltagswörter statt Systemnamen, Zustandscodes und
+  Dateipfade; Werte mit wählbarer Einheit und Schalter; die Gerätekarte ist nur zum Ansehen und zeigt am Handy
+  zuerst die Liste; je Aufgabe ein Weg (zuordnen unter „Geräte & Zuordnung“, Anzeigen versorgen unter
+  „Bediengeräte“, neue Zeit als Dialog, „Problem melden“ auf der Raumseite, Abmelden im Menü). Die Endpunkte
+  `/ui-api/devices/map/check|connect|disconnect` haben keinen Aufrufer in der Oberfläche mehr. Nach der Abnahme
+  heißt es auch in Servertexten, Home Assistant, Apple Home, Glossar und Rust-Port „eingeschaltet“, „nur zur Probe“
+  und „fester Rhythmus“; Dauern in Begründungen stehen mit Einheit. Offen: Raumtechnik zeigt PI-Mindestzeiten in
+  „s“; schon gespeicherte Begründungen und Protokolleinträge behalten den alten Wortlaut.
+  Browsertest `browser_tests/test_hig_proposals.py` (läuft in CI).
 - **CI in drei Stufen (Karte DCDF05FC):** `ci.yml` läuft je nach Änderung als `docs`, `small` oder `full`
   (`tools/test_level.py`); Ergebnis ist `test-scope (…)`, Label `full-tests` erzwingt voll. Abbild erst nach grünen
   Tests (`docker.yml` und `rust.yml` werden von `ci.yml` aufgerufen), Nachtlauf `nightly.yml`.
-  Erster voller Lauf (PR #189, Lauf 51924543326): rund 50 Minuten, der längste Teil ist `pruefen` gegen MariaDB.
+  Voller PR-Lauf vor der Beschleunigung (Lauf 51986739217): 48 Minuten Wartezeit, 104,6 Job-Minuten; davon pytest
+  MariaDB 29, pytest SQLite 18, arm64-Abbild unter QEMU 14, Rust 27.
+- **Voller Lauf beschleunigt, in GitHub noch nicht gemessen (DCDF05FC):** pytest läuft in der CI auf allen Kernen
+  (`-n auto --dist loadgroup`, eine Datenbank je Prozess), die Endpunktabdeckung danach einmal über die Aufzeichnung
+  aller Prozesse (dabei auch die zeitmessenden Gateway- und Anmelde-Pool-Tests einzeln); arm64 wird auf `ubuntu-24.04-arm` gebaut; beim Push baut und prüft nur noch `docker.yml` die
+  Abbilder; Rust und `cargo-audit` sind zwischengespeichert. `docker.yml` (Push je Architektur, Tags erst danach)
+  läuft erst nach dem Merge auf `main` zum ersten Mal.
 - **Version 0.39.0 ist veröffentlicht (2026-12-25), Abbild für amd64 und arm64.** Keine Markierungsmigration, weil
   `b7e2c4a91f63` seit 0.38.1 dazugekommen ist. „Add-on mitziehen“ bleibt ohne das Secret `ADDON_TOKEN` rot; das
   Add-on wird von Hand nachgezogen.
@@ -19,13 +41,23 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
 - **Version 0.38.1 ist veröffentlicht (2026-12-24, Karte 8E9EB365):** vom Stand des ersten Tags (`90365dfc`) plus
   Versionsnummer, leere Markierungsmigration `6a1e4c9d7b35` und die CI-Korrektur für Freigaben ohne Abbild; neuere
   Arbeit auf `main` ist nicht darin. Die Wasserzähler-Migration `b7e2c4a91f63` hängt jetzt hinter der Markierung.
-- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), noch nicht umgesetzt.
-  Am dringendsten: Plus/Minus speichert bei gespeicherter 0 °C einen Frostschutz von 0,5 °C (F1), und der
-  Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
+- **Neuer Raum auf gespeicherten Übersichten (Karte 28CE5F73, F3 der Pflege-Runde):** Beim Anlegen (Oberfläche, REST)
+  bekommt jede gespeicherte Anordnung mit Raum-Abschnitt eine Kachel; entfernte Räume bleiben weg
+  ([Entscheidung](entscheidungen.md)). Keine Migration. Vorlagen bleiben unverändert. Schon vorher angelegte Räume
+  werden nicht nachgetragen. Die Rust-Anwendung legt keine Räume an; bekommt sie diesen Weg, gehört das dazu.
+- **Pflege-Runde 2026-12-25:** fünf Karten in [pflege-2026-12-25.md](pflege-2026-12-25.md), F3, F1 (Plus/Minus) und A2/F2
+  (Karte 30AFA9B2: Dezimalkomma an einer Stelle, Ausgleichswert mit Komma) umgesetzt, die übrigen noch nicht.
+  Am dringendsten offen: Der Frostsollwert wird in der Regelung an zwei Stellen verschieden ermittelt (A1).
+- **Dateinamen in Migrationen, Werkzeugen und Tests sind Englisch (Karte 03185885):** nur umbenannt, Alembic-Kennungen
+  unverändert; `tests/test_english_file_names.py` hält es fest. Offen: deutsche Bezeichner im Code und deutsche
+  Dateinamen außerhalb dieser Ordner (u. a. `docker/`, `thermoctl/data/glossar.json`, `datenpunkt*.py`).
 - **0 °C als Frostsollwert (Karte F4821F93):** wird überall mit Hinweis abgelehnt (`check_setpoint()` in
   `domain/modes.py`, Rust `crates/app/src/commands.rs`). Gespeicherte Nullen bleiben unverändert und stehen mit Hinweis
-  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`. Offen: Plus/Minus auf der Raumseite rechnet bei einer
-  gespeicherten 0 von 0 aus, obwohl 16 °C angezeigt werden.
+  auf der Raumseite, in REST und im MCP-Werkzeug `read_setpoints`.
+- **Plus/Minus bei gespeicherter 0 °C (Karte D97A8012):** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5 oder
+  15,5), auch bei zwei gleichzeitigen Schritten; Python (`step_setpoint`) und `rust/crates/db` gleich. Zeigt die Seite
+  selbst 0,0 (Zeitplanpunkt oder Übersteuerung auf Frostschutz), geht der Schritt von 0 aus (offen, Karte A1).
+  Browsertest `browser_tests/test_room_mode_setpoints.py` (läuft in CI).
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
 - **Wasserzähler (Karten F60B82DD, A47DD70E): Speicherung, Rechenkern und Empfang über MQTT stehen, noch ohne
@@ -80,7 +112,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   lokal).
 - **Übersicht am Telefon umsortierbar (Karte BED736B4):** Im Anpassen-Modus Liste „Reihenfolge der Abschnitte“
   mit Auf/Ab neben „Speichern“ (unter 768 px; darüber wie bisher an den Überschriften). Standard-Reihenfolge
-  unverändert. Offen: Eine gespeicherte Anordnung nimmt neue Räume nicht von selbst auf. Browsertest
+  unverändert. Browsertest
   `browser_tests/test_dashboard_order.py` (nur lokal). Rückfragen und Fehler der Anpassen-Leiste stehen
   unter den Knöpfen und werden ins Bild geholt.
 - **Meross-Konto in der Oberfläche (Karte 53DB05D4):** unter „Verbindungen“, Passwort nur schreibbar, Umgebung nur
@@ -102,15 +134,15 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   allen Werten statt der abgeschnittenen Tabelle. Nachgezogen aus der Abnahme: Der Verschleiß zeigt beim Laden
   Platzhalter in Form der Karten bzw. der Tabelle (`LoadingState`, neue Variante `table`),
   gekürzte Einträge in „Heute relevant“ tragen den vollen Text als Titel, die Spalte „% der
-  Lebensdauer je Jahr“ bricht nur noch zweizeilig um. Browsertest `browser_tests/test_ux_kachel_verschleiss.py` (nur lokal).
+  Lebensdauer je Jahr“ bricht nur noch zweizeilig um. Browsertest `browser_tests/test_ux_tile_wear.py` (nur lokal).
 - **UX-Befunde F2 bis F8 behoben (Karten C7EDD632, 20BA19AC):** Versandfehler deutsch mit nächstem
   Schritt (`integrations/notification.py::_reason`, Technik nur im Protokoll; ein vorher gespeicherter englischer Text
   bleibt bis zum nächsten Versuch), Rückfrage bei „Token entfernen“, überall „Adresse“ (nicht „Empfänger“/„Webhook“); am Handy
   Datenfluss zuerst als Liste, Verlaufserklärung eingeklappt, Urlaubs-Hinweis klein, Leerzeichen vor „·“
-  (`frontend/tests/mittelpunkt-leerzeichen.test.ts`). Browsertest `browser_tests/test_ux_meldungen_handy.py` (nur
+  (`frontend/tests/middot-spacing.test.ts`). Browsertest `browser_tests/test_ux_notices_phone.py` (nur
   lokal).
 - **Drei nur von Tests benutzte Funktionen entfernt (Karte D2460053):** `time_of_day_in_minutes`,
-  `database_state`, `load_glossary` (`tests/test_keine_toten_pfade.py`). Keine sichtbare Änderung.
+  `database_state`, `load_glossary` (`tests/test_no_dead_paths.py`). Keine sichtbare Änderung.
 - **Eine Raumsuche für Sichtbarkeit (Karte C9DB756B):** `domain.authz.visible_zone` ist die einzige Suche
   „unbekannt = nicht sichtbar“; REST, Oberfläche, Wandtablett und MCP übersetzen nur das `None` in ihren Fehler
   (`tests/test_one_room_lookup.py`). Keine sichtbare Änderung.
@@ -184,7 +216,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   „Verwendung“ unter „Was ankommt“ steht ohne gespeicherten Kanal auf „Nicht belegt“ (`NOT_ASSIGNED`); Speichern
   bleibt gesperrt, bis eine Verwendung gewählt ist, und darunter steht, was fehlt. An einem gespeicherten
   Kanal entfernt „Nicht belegt“ plus „Speichern“ die Belegung (mit Rückfrage). Browsertest (nur lokal)
-  `browser_tests/test_geraetekarte_gemerkt.py`. Tests `frontend/tests/devices-geometry.test.ts`,
+  `browser_tests/test_device_map_remembered.py`. Tests `frontend/tests/devices-geometry.test.ts`,
   `controller-drafts.test.ts`; Bilder und Inventar `docs/ux/bilder/k6-geraetekarte-390/`.
 - **Kiosk, Raumdialog ohne Verbindung (Karte 8FEF88D9):** Der Dialog zeigt denselben roten Streifen wie die
   Übersicht („Keine Verbindung“, Bedienen gesperrt); es steht immer nur einer im Dokument. Der Streifen nennt
@@ -254,10 +286,10 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   führt einmal je Start `PRAGMA quick_check` aus; ein Befund hält `checks.integrity` auf `false`,
   der Watchdog bestätigt dann nicht (MariaDB: immer `true`). `integrity_check` des Datenpunkts gab es
   schon (`sqlite_backup`). Tests: `test_engine.py` (Profil, WAL-Grenze),
-  `test_gateway_health.py` (quick_check), `test_sqlite_stromausfall.py` (20 harte Abbrüche per
+  `test_gateway_health.py` (quick_check), `test_sqlite_power_failure.py` (20 harte Abbrüche per
   SIGKILL unter Schreiblast, danach `integrity_check` und alle bestätigten Transaktionen vollständig).
   **Simuliert (22.12.):** `tools/power_cut_simulation.sh` schneidet 60-mal per dm-flakey unter Schreiblast, 0 Befunde, Gegenprobe NORMAL/OFF rot. **Offen, Hardware:** echte Stromunterbrechungen (≥ 50) am CM5 nach Spike BAC55EB3, vorbereitet mit
-  `tools/stromunterbrechung_pruefung.py` und `docs/stromunterbrechung-abnahme.md` (nicht ausgeführt; am 15.12. gegengeprüft: Profil, `quick_check` und `integrity_check` sind umgesetzt und die
+  `tools/power_cut_check.py` und `docs/stromunterbrechung-abnahme.md` (nicht ausgeführt; am 15.12. gegengeprüft: Profil, `quick_check` und `integrity_check` sind umgesetzt und die
   zugehörigen Tests grün, Karte 4CAA4342 bleibt nur wegen dieses Hardware-Laufs offen); SIGKILL prüft
   nicht, ob die eMMC `fsync` ehrlich beantwortet. Die Wiederherstellung bei Befund
   (`datenpunkt wiederherstellen --grund db-beschaedigt`) löst der Watchdog im Fleet-Repository aus.
@@ -269,15 +301,15 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   ein Knopf neben `summary` das Auf-/Zuklappen anders verteilen würde. Gleichnamige Aktionen tragen ihr Ziel
   im Namen per `aria-label` (beginnt mit dem sichtbaren Text): Benutzerliste (Vorschau/Passwort setzen/Sperren/
   Aktivieren und die Gruppen-Auswahl je Person), Token-Rechte „Speichern“, Temperaturmodi (Speichern/Löschen sowie Name/Kürzel/Reihenfolge je Modus, Eintrag als `role="group"` „Modus X“), Anlagenbild
-  „Zuordnung ändern: Raum“. Tests: `frontend/tests/ux-barrierefreiheit.test.ts`,
-  `browser_tests/test_ux_barrierefreiheit.py` (Bilder/Snapshots mit `THERMOCTL_SHOTS_DIR`/`THERMOCTL_A11Y_DIR`).
+  „Zuordnung ändern: Raum“. Tests: `frontend/tests/ux-accessibility.test.ts`,
+  `browser_tests/test_ux_accessibility.py` (Bilder/Snapshots mit `THERMOCTL_SHOTS_DIR`/`THERMOCTL_A11Y_DIR`).
 
 
 - **Regelweg ohne Kopien (Pflegekarte 7D71550E, P3/P4):** `WIRED_INTEGRATIONS` (`domain/switch_commands.py`),
   `EMERGENCY_STAGES` (`domain/emergency_operation.py`) und `zone_actuator_profiles` (`domain/zone_settings.py`)
   stehen je einmal; `shadow_run`, `publishing` und `control_probe` benutzen sie. `shadow_run.previous_state`
   ist öffentlich (`control_probe` importierte es privat). Kein sichtbarer Effekt. Test:
-  `tests/test_regelweg_einmal_definiert.py` (liest den Quelltext, fängt neue Kopien).
+  `tests/test_control_path_defined_once.py` (liest den Quelltext, fängt neue Kopien).
 
 - **SNZB-02UL Hotfix 3 (Karte 4214B981):** Ein Display lässt sich mit einem Fühler verbinden, egal ob
   einer von beiden einem Raum zugeordnet ist. Ein Admin (anlagenweit `device.manage`) verbindet auch
@@ -294,7 +326,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   `NoRooms` zeigt vor der Antwort der Raumliste „Wird geladen …“, bei Fehler „Erneut versuchen“; ein Titel und ein
   Ziel (`?neu=1`) für „Ersten Raum anlegen“; Fokus im Feld „Anzeigename“; Kopfzeile der Raumliste springt nicht; Fehlermeldung nennt zuerst „Die Räume konnten nicht geladen werden.“;
   Raumliste trägt am Notbetrieb-Raum die Marke „Notbetrieb“; Platz des Knopfs „Raum anlegen“ entfällt für Konten ohne Anlegerecht, sobald die Liste antwortete.
-  Tests: `frontend/tests/norooms-raumkarte.test.ts`, `browser_tests/test_raumkarte_norooms.py`. Bilder mit Kopf „Hier prüfen“ und Inventar: `docs/ux/bilder/k8-nachforderung/`.
+  Tests: `frontend/tests/norooms-room-card.test.ts`, `browser_tests/test_room_card_norooms.py`. Bilder mit Kopf „Hier prüfen“ und Inventar: `docs/ux/bilder/k8-nachforderung/`.
 
 - **Add-on zieht bei jeder Freigabe automatisch nach (Karte BFDDFB23):** `.github/workflows/addon.yml`
   startet nach erfolgreichem `Docker`-Lauf eines Tags `v*`, prüft, dass `ghcr.io/…/thermoctl:<version>`
@@ -304,8 +336,8 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   und das Add-on wird von Hand nachgezogen. Gemergt wird von Hand, nachdem
   jeder Punkt „PRÜFEN“ (Hinweise für Betreiber, einer je Version) ersetzt ist. Braucht das Secret `ADDON_TOKEN` (nur dieses
   Repository); fehlt es, ist ein scharfer Lauf rot und nennt den Handweg. Probelauf:
-  `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/addon_nachziehen.py`, Test
-  `tests/test_addon_nachziehen.py`. Entscheidung: `docs/entscheidungen.md`.
+  `workflow_dispatch` mit `trocken` (Vorgabe an). Logik: `tools/update_addon.py`, Test
+  `tests/test_update_addon.py`. Entscheidung: `docs/entscheidungen.md`.
 
 - **Sperre von Panel und Kiosk in „Aus“ und Notbetrieb (Karte CC9B8866):** Eine Regel,
   `domain/remote_control.adjustment_lock`, gilt für jeden Weg von außen (Kiosk, MQTT `setpoint`/
@@ -316,7 +348,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   (`command/mode/<id>`) ist gesperrt. Ein Tastendruck am Wandgerät in gesperrter Zone wird verworfen und
   geloggt (`execute_action`), REST/MCP-Boost antwortet dort 409/Fehler. Ungesperrt bleibt die
   Raumseite der Oberfläche und der Aufruf von REST/MCP für Modus-Temperaturen. Ersatzquelle und Rückkehrprüfung sperren nicht (regeln noch gegen
-  einen echten Messwert). Tests: `tests/test_panel_kiosk_sperre.py`, `frontend/tests/kiosk-lock.test.ts`, `browser_tests/test_kiosk.py::test_a_locked_room_says_why_and_where_to_change_it`, REST/MCP-Boost in `test_api.py`/`test_mcp.py`.
+  einen echten Messwert). Tests: `tests/test_panel_kiosk_lock.py`, `frontend/tests/kiosk-lock.test.ts`, `browser_tests/test_kiosk.py::test_a_locked_room_says_why_and_where_to_change_it`, REST/MCP-Boost in `test_api.py`/`test_mcp.py`.
 
 - **Zustände leer/laden/Fehler (Karten 512B7532, 38198D2D, 8DD3C1C3, 012DCF74; UX U14, U16, U20, U22):**
   Bausteine `components/states/` + `lib/states.ts` (siehe `docs/entscheidungen.md`). Leere Anlage in
@@ -470,7 +502,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   sieben offene Fragen an den Projektinhaber (u. a. Befehle je Panel, Pilotgerät gegen das Preisziel unter 30 €, fühlbare Tasten,
   Panelsperre in Aus und Notbetrieb abweichend vom Kiosk). Unter 30 € je Panel kommt nur ein Guition aufputz mit Steckernetzteil; das
   vorgeschlagene Wandgerät P4-86 an 24 V liegt bei ≈ 74–86 €. Weg 1 der WLAN-Einrichtung (Improv per Bluetooth) geht nicht mit dem iPhone
-  (Quelle improv-wifi.com). Die freien GPIOs der ETH-2RO sind nicht dokumentiert. `tests/test_konzept_esp32_bilder.py` prüft Kontrast
+  (Quelle improv-wifi.com). Die freien GPIOs der ETH-2RO sind nicht dokumentiert. `tests/test_esp32_concept_images.py` prüft Kontrast
   und Widersprüche. Baut auf den noch offenen Konzepten 5E4E7658 und 71B7A377 auf.
 - **UX-Prüfung 2026-12-05 (Karte 6172FE77):** Bericht `docs/ux/2026-12-05-ux-pruefung.md`. Behoben: Schalterform
   auf Touch-Geräten, überlappende Reiter bei 390 px, fehlender Tag am Kiosk bei langer Übersteuerung.
@@ -650,7 +682,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Der Job baut zusätzlich ein Abbild aus dem geprüften Stand. Darauf prüft er den Rückfall
   nach einer additiven Migration ohne Rückstempeln und als Gegenprobe die Umbenennung von
   `zone.display_name` mit erwartetem Fehlschlag, gegen SQLite und MariaDB.
-  Werkzeug: `tools/vorgaenger_pruefung.py`, Test: `tests/test_vorgaenger_abbild.py`
+  Werkzeug: `tools/predecessor_check.py`, Test: `tests/test_predecessor_image.py`
   (Abbilder über `THERMOCTL_N1_ABBILD` und `THERMOCTL_N1_TESTABBILD`; im Job gilt ein Skip als Fehler). Eine bewusst
   nicht rückfallfähige Migration trägt `n_minus_1_ausnahme = "Begründung"`; der Job meldet sie
   dann statt rot zu werden, Rückfall für diese Freigabe nur per Datenpunkt. Die Regel steht
@@ -693,7 +725,7 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
   jede Freigabe einen eigenen Alembic-Head trägt, denn die Basis erkennt Freigaben allein an
   ihrer Revision (v0.26.0 bis v0.28.0 teilen sich `a4d9c7e2b815`; ein Sprung über eine solche
   Freigabe begänne an der Basis und vermerkte einen Rückfall). Deshalb hält `docker.yml` bei
-  einem Tag `v*` vor Bau und Push an (`tools/freigabe_pruefung.py`, auch wenn der Tag nicht `v` + `__version__`
+  einem Tag `v*` vor Bau und Push an (`tools/release_check.py`, auch wenn der Tag nicht `v` + `__version__`
   heißt): Der Wächter liest den
   Head des vorigen Freigabe-Tags selbst aus git und hält an, wenn der Head dieses Stands
   derselbe ist (Abhilfe: leere Markierungsmigration vor dem Tag, `CLAUDE.md`,
@@ -1072,8 +1104,9 @@ Letzte Aktualisierung: 2026-12-26. Diese Datei sagt, was **jetzt** gilt. Verlauf
 ## HIG-Behebung (Karte 404D31D2, 24.12.2026)
 
 200-%-Schrift (auch Übersichtskacheln und Raumfeld im Verlauf am Handy), Rückfrage bei ungespeicherten Eingaben
-(auch Tastenbelegung) und deckende Dialoge sind behoben. Offen und erst nach
-Linos Ja: Systemnamen (B2), Gerätekarte am Handy (B4), Rohwerte als Eingabe (B5), doppelte Wege (B6).
+(auch Tastenbelegung) und deckende Dialoge sind behoben. Von Lino freigegeben und gebaut: Systemnamen (B2), Rohwerte
+als Eingabe (B5), doppelte Wege auf Wochenplan und Verbindungen (B6). Offen: Gerätekarte am Handy (B4) und die
+Zuordnungs-Wege (B6).
 
 ## Offene Entscheidungen (Projektinhaber)
 
@@ -1089,7 +1122,7 @@ Offen:
   2026-10-10). Für eine öffentliche Seite aus Deutschland kann ein Impressum nötig sein; es wurde nichts
   erfunden. Die Seite setzt keine Cookies, speichert nichts im Browser und stellt keine Anfragen an Dritte
   (per Test abgesichert, `tests/test_landingpage.py`). Wird eines gewünscht: `impressum.html` und ein
-  Fußlink im Generator (`tools/landingpage_erzeugen.py`) ergänzen, `site/` neu erzeugen.
+  Fußlink im Generator (`tools/generate_landingpage.py`) ergänzen, `site/` neu erzeugen.
 - Das Paket `ghcr.io/magicalwig34653/thermoctl` ist öffentlich (Projektinhaber, 2026-10-10).
 - **Automatische Übernahme der Home-Assistant-eigenen MQTT-Broker-Zugangsdaten** ins Add-on ist nicht gebaut
   (`services: ["mqtt:want"]` gewährt nur Zugriff auf die Supervisor-API und füllt `options.json` nicht von selbst).
@@ -1489,7 +1522,7 @@ Gilt heute; Einzelheiten und Bedienung stehen in `docs/` (u. a. `bedienung.md`, 
   `matter_bridge`/`matter_port`, `mcp_*`/`public_url`, `passkey_*`, dazu ein freies Feld `env` für weitere Variablen;
   Reihenfolge: eigene Felder, `env`, gesetzte Umgebungsvariable gewinnt). Übersetzung in `docker/thermoctl_optionen.py`
   (`ABGEBILDETE_FELDER`/`BEWUSST_AUSGELASSEN`, gegen `Settings.model_fields` gewächtert); Rückrichtung
-  `tools/env_nach_addon.py`. `panel_admin: false`. Ab 0.27.0 lauscht der Container direkt am Host
+  `tools/env_to_addon.py`. `panel_admin: false`. Ab 0.27.0 lauscht der Container direkt am Host
   (Web 8000, optionaler MCP-Listener auf `mcp_port`).
 - **Ingress:** der Präfix gilt **pro Anfrage** (Middleware `resolve_root_path`): nur wenn `X-Ingress-Path` exakt dem beim
   Start vom Supervisor erfragten Wert entspricht. Sitzungscookies folgen dem Präfix (`web/urls.py::cookie_path`). Ingress

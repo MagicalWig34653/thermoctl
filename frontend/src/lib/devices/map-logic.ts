@@ -1,6 +1,4 @@
-// Lesende Hilfen der Karte auf den Serverdaten (rein, getestet). Entschieden wird nie hier:
-// Ob zwei Anschlüsse zusammenpassen, sagt der Server (`/devices/map/check`); die Tabelle der
-// Ablehnungen dient nur dazu, Passendes beim Ziehen schon vorab zu markieren.
+// Read-only helpers for the device map (pure, tested). Nothing is decided here.
 
 import type { DeviceMap, MapConnection, MapPort, ValveAssignment } from './types';
 
@@ -13,34 +11,6 @@ export function portIndex(map: DeviceMap): Map<string, MapPort> {
 /** Beschriftung eines Anschlusses; mit „technische Werte zeigen“ dazu der Rohname des Felds. */
 export function portLabel(p: MapPort, technical: boolean): string {
   return technical && p.property_name && p.property_name !== p.label ? `${p.label} (${p.property_name})` : p.label;
-}
-
-/** Text einer Option in der Liste: Gerät vorn, damit es nach der Wahl in der geschlossenen
- *  Auswahl sichtbar bleibt; der Name des Anschlusses wie auf der Karte, die Richtung dahinter
- *  (kein „Eingang: Anzeige: …“); „passt nicht“ ganz vorn, damit es bei 390 px nicht wegfällt. */
-export function portOption(nodeName: string, p: MapPort, technical: boolean, unfit: boolean): string {
-  const side = `${p.direction === 'out' ? 'Ausgang' : 'Eingang'}${p.technical ? ', technisch' : ''}`;
-  return `${unfit ? 'passt nicht · ' : ''}${nodeName} – ${portLabel(p, technical)} (${side})`;
-}
-
-/** Warum `from` nicht mit `to` verbunden werden darf -- aus den Tabellen des Servers --,
- *  oder `null`, wenn sie passen. */
-export function rejectionReason(map: DeviceMap, from: MapPort, to: MapPort): string | null {
-  if (from.id === to.id) return 'Ein Anschluss kann nicht mit sich selbst verbunden werden.';
-  // Wie `can_connect`: der erste technische Anschluss entscheidet; trägt er eine eigene Sperre
-  // (übrige Felder eines Anzeigegeräts), steht dort der ehrliche Grund.
-  const technical = [from, to].find((p) => p.technical);
-  if (technical) return technical.blocked_reason ?? map.technical_reason;
-  if (from.direction === to.direction) return map.same_side[from.direction];
-  const row = map.rejections[from.id];
-  const at = row ? row[to.id] : undefined;
-  return at === undefined ? null : (map.reasons[at] ?? null);
-}
-
-/** Zweite Auswahl der Liste: Trägt `p` „passt nicht“, gemessen am ersten Anschluss? Ohne ersten
- *  Anschluss passt alles; der erste selbst passt nie (Verbindung mit sich selbst). */
-export function unfitForSecond(map: DeviceMap, first: MapPort | null, p: MapPort): boolean {
-  return first !== null && rejectionReason(map, first, p) !== null;
 }
 
 /** Eine Linie, die auf der Karte gezeichnet wird (beide Anschlüsse bekannt und sichtbar). */
