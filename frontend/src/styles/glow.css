@@ -94,12 +94,10 @@
 :root[data-glow='on'] svg .accent-line { filter: drop-shadow(0 0 calc(var(--glow-radius) * 0.5) var(--glow-line)); }
 
 /* 4 und 5: Karten – ein zarter Hof, erst später ein Akzentrand */
-:root[data-glow='on'] [data-slot='card'],
 :root[data-glow='on'] .rounded-xl.border.bg-card,
 :root[data-glow='on'] [data-slot='dialog-content'] {
   box-shadow: 0 0 calc(var(--glow-radius) * 1.6) var(--glow-card);
 }
-:root[data-glow='on']:is([data-glow-step='5'], [data-glow-step='6']) [data-slot='card'],
 :root[data-glow='on']:is([data-glow-step='5'], [data-glow-step='6']) .rounded-xl.border.bg-card,
 :root[data-glow='on']:is([data-glow-step='5'], [data-glow-step='6']) [data-slot='dialog-content'] {
   border-color: color-mix(in srgb, var(--glow-a) 28%, var(--border, transparent));
@@ -120,7 +118,6 @@
     radial-gradient(50rem 36rem at 100% 105%, color-mix(in srgb, var(--glow-a) calc(var(--g-aura) * var(--g-boost) * 1%), transparent), transparent 70%);
 }
 /* 6: Flächen werden durchscheinend und weichzeichnend, der Schein dahinter wird sichtbar. */
-:root[data-glow='on'][data-glow-step='6'] [data-slot='card'],
 :root[data-glow='on'][data-glow-step='6'] .rounded-xl.border.bg-card,
 :root[data-glow='on'][data-glow-step='6'] .app-topbar,
 :root[data-glow='on'][data-glow-step='6'] #app-sidebar {
@@ -132,7 +129,6 @@
 @media (prefers-reduced-motion: no-preference) {
   :root[data-glow='on'] [data-slot='button'],
   :root[data-glow='on'] [data-slot='switch'],
-  :root[data-glow='on'] [data-slot='card'],
   :root[data-glow='on'] nav a {
     transition-property: color, background-color, border-color, box-shadow, text-shadow, transform;
     transition-duration: 0.15s;

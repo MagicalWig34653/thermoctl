@@ -1,7 +1,10 @@
 # Stand
 
-Letzte Aktualisierung: 2026-12-29. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2026-12-31. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
+- **Aufgeräumt (Karte 774DA837):** Die ungenutzten Bausteine `accordion`, `alert`, `card`, `separator`, `table` und
+  `textarea` unter `frontend/src/lib/components/ui/` und die `card`-Regeln in `glow.css` sind gelöscht; vorhanden sind
+  `badge`, `button`, `dialog`, `input`, `label`, `switch`, `tabs`.
 - **Konten, Gerätezuordnung, Protokoll (Karte AC558432):** Sperren beendet Sitzungen und entfernt Passkeys und Token
   dauerhaft; Sperren und Entsperren gehen nur innerhalb der eigenen Rechte. Geräte aus nicht sichtbaren Räumen gelten
   beim Zuordnen als unbekannt; REST verlangt für geänderte Fühler `device.manage`. „Übersteuerung beenden“ steht auf
