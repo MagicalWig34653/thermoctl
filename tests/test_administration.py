@@ -1026,7 +1026,9 @@ def test_deactivating_an_account_ends_its_sessions_for_good(session: Session) ->
     assert resolve_session(session, cookie) is None
 
 
-def test_changing_a_group_deleted_meanwhile_is_a_concurrent_change(session: Session) -> None:
+def test_changing_a_group_deleted_meanwhile_is_a_concurrent_change(
+    session: Session, caplog: pytest.LogCaptureFixture
+) -> None:
     """The group was loaded, then somebody else deleted it: the `UPDATE` matches no row.
 
     SQLAlchemy reports that as `StaleDataError`, not as a database error; without the
@@ -1043,3 +1045,7 @@ def test_changing_a_group_deleted_meanwhile_is_a_concurrent_change(session: Sess
 
     with pytest.raises(ConcurrentChange), serialized_change(session):
         set_group_ui_profile(session, group, WebUiProfile.TENANT, actor_id=None)
+
+    (record,) = [r for r in caplog.records if r.name == "thermoctl.domain.administration"]
+    assert record.getMessage() == "Concurrent administration change rejected"
+    assert "access_group" in record.__dict__["error"]
