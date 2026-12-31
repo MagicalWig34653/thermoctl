@@ -16,11 +16,13 @@ from pathlib import Path
 from uuid import uuid4
 
 import aiomqtt
+import httpx2
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from tests.helpers import create_settings
+from tests.helpers import create_settings, create_zone
+from tests.meter_fixtures import token
 from tests.test_meter_radio import config, values
 from thermoctl.app import _lifespan, create_app
 from thermoctl.config import get_settings
@@ -31,6 +33,7 @@ from thermoctl.services import metering
 
 ACL = Path(__file__).resolve().parents[1] / "docs" / "gateway-mosquitto.acl"
 ADOPTED, FOUND = "0A1B2C3D", "FFFF0001"
+NEWCOMER = "FFFF0002"
 D = Decimal
 
 
@@ -189,6 +192,115 @@ async def test_a_meter_value_arrives_and_is_stored(
 
         for secret in (ADOPTED, FOUND, "125.678"):
             assert secret not in caplog.text
+    finally:
+        app.state.engine.dispose()
+        get_settings.cache_clear()
+
+
+@pytest.mark.anyio
+async def test_a_found_meter_is_adopted_and_read_over_rest_and_mcp(
+    broker: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The whole way of card 0E1BC613: the board reports, a manager adopts over REST, a
+    resident reads over REST and MCP, each with their own right."""
+    for name, value in {
+        "DATABASE_URL": f"sqlite:///{tmp_path / 'meters.db'}",
+        "MQTT_ENABLED": "true", "MQTT_HOST": "127.0.0.1", "MQTT_PORT": str(broker),
+        "MQTT_USERNAME": "thermoctl", "MQTT_PASSWORD": "test-only",
+        "LOOP_MONITOR_ENABLED": "false",
+        "MCP_MODE": "path", "PUBLIC_URL": "https://thermo.example.invalid",
+    }.items():
+        monkeypatch.setenv(f"THERMOCTL_{name}", value)
+    get_settings.cache_clear()
+    app = create_app()
+    try:
+        Base.metadata.create_all(app.state.engine)
+        with Session(app.state.engine) as session:
+            for code, label in ACTOR_SOURCES:
+                session.add(ActorSource(code=code, label=label))
+            create_settings(session)
+            bath = create_zone(session, "bath").id
+            keys = {
+                name: {"Authorization": f"Bearer {token(session, name, *rights)}"}
+                for name, rights in {
+                    "manager": [("meter.manage", None)],
+                    "resident": [("meter.read", bath)],
+                }.items()
+            }
+            session.commit()
+
+        async with aiomqtt.Client(
+            "127.0.0.1", broker, username="zaehlerfunk", password="test-only"
+        ) as board:
+
+            async def send(message: tuple[str, bytes]) -> None:
+                await board.publish(*message, qos=1, retain=True)
+
+            await send(("zaehlerfunk/status", b"online"))
+            await send(config(NEWCOMER))
+            await send(values(NEWCOMER, total="125.300"))
+
+            async with _lifespan(app), httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(app=app),
+                base_url="https://thermo.example.invalid",
+            ) as http:
+
+                async def tool(who: str, name: str, **arguments: object) -> dict:
+                    response = await http.post("/mcp/", headers=keys[who] | {
+                        "Accept": "application/json, text/event-stream",
+                        "MCP-Protocol-Version": "2025-06-18",
+                    }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                             "params": {"name": name, "arguments": arguments}})
+                    assert response.status_code == 200, response.text
+                    return response.json()["result"]
+
+                await _until(lambda: NEWCOMER in str(app.state.meter_inbox.discovered()))
+                listed = await http.get("/api/v1/meters/discovered", headers=keys["manager"])
+                [entry] = [e for e in listed.json() if e["meter_number"] == NEWCOMER]
+                assert NEWCOMER in str(await tool("manager", "list_discovered_meters"))
+                adopted = await http.post(
+                    "/api/v1/meter-points", headers=keys["manager"],
+                    json={"discovered_id": entry["id"], "name": "Cold water bath",
+                          "zone_id": bath},
+                )
+                assert adopted.status_code == 201, adopted.text
+                point = f"/api/v1/meter-points/{adopted.json()['id']}"
+
+                # The first live value after the announcement may be a repetition.
+                await send(values(NEWCOMER, total="125.400"))
+
+                async def read() -> dict:
+                    response = await http.get(point, headers=keys["resident"])
+                    # SQLite may answer "changed meanwhile" while the value is being booked.
+                    assert response.status_code in (200, 409), response.text
+                    return response.json()
+
+                async with asyncio.timeout(15):
+                    while (await read()).get("reading") != "125.678":
+                        # Repeated, so that the order of the two deliveries does not matter.
+                        await send(values(NEWCOMER, total="125.678"))
+                        await asyncio.sleep(0.2)
+                month = (await http.get(
+                    f"{point}/consumption?period=month", headers=keys["resident"]
+                )).json()
+                assert month["total"] == "0.378"
+                over_mcp = await tool(
+                    "resident", "read_consumption",
+                    point_id=adopted.json()["id"], period="month",
+                )
+                assert '"0.378"' in over_mcp["content"][0]["text"]
+
+                # The manager sees the meter, never its consumption.
+                seen = await http.get(point, headers=keys["manager"])
+                assert seen.json()["meter_number"] == NEWCOMER
+                assert seen.json()["reading"] is None and "125.6" not in seen.text
+                refused = await http.get(f"{point}/consumption", headers=keys["manager"])
+                assert refused.status_code == 403
+                denied = await tool(
+                    "manager", "read_consumption", point_id=adopted.json()["id"]
+                )
+                assert denied["isError"] is True
+                assert "meter.read" in denied["content"][0]["text"]
     finally:
         app.state.engine.dispose()
         get_settings.cache_clear()

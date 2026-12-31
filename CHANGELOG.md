@@ -16,6 +16,13 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 - Add-on mit MariaDB: Das Datenbank-Passwort in den Add-on-Optionen gilt genau so, wie es dort steht. Wer
   Sonderzeichen von Hand umgeschrieben hat (`%40` statt `@`), trägt das echte Passwort ein.
 - Befehle über MQTT ohne retain-Flag senden ([docs/mqtt.md](docs/mqtt.md)).
+- Wasserzähler: Den Verbrauch sieht nach dem Upgrade niemand, bis jemand unter „Personen & Rechte“ das Recht
+  `meter.read` vergibt. `meter.manage` bekommen die Gruppen, die Geräte anlagenweit verwalten.
+
+### Neu
+
+- Wasserzähler über REST und MCP: übernehmen, tauschen, entfernen, Verbrauch lesen, Dauerlauf bestätigen
+  ([docs/api.md](docs/api.md#wasserzähler)). Eine Seite in der Oberfläche gibt es noch nicht.
 
 ### Geändert
 
@@ -41,6 +48,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
+- Wurde eine Gruppe oder ein Konto in dem Moment gelöscht, in dem jemand anderes es änderte, endete die Änderung
+  mit einem Serverfehler. Jetzt kommt der Hinweis, dass gleichzeitig geändert wurde.
 - „Betrieb & Freigaben“ zeigt den vorgeschlagenen Ausgleichswert mit deutschem Komma und zwei Nachkommastellen; REST und
   MCP liefern denselben Text (`suggested_offset_text`). Die Zahlenfelder daneben bleiben unverändert.
 - **Plus/Minus bei gespeicherten 0 °C Frostschutz:** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5) statt

@@ -17,6 +17,8 @@ table! {
         zone_id: Option<i64> => Sql::Integer, = None;
         cutoff_month: i64 => Sql::Integer, = 12;
         cutoff_day: i64 => Sql::Integer, = 31;
+        flow_confirmed_at: Option<DateTime> => Sql::DateTime, = None;
+        flow_snoozed_until: Option<DateTime> => Sql::DateTime, = None;
         created_at: DateTime => Sql::DateTime, = crate::value::utcnow();
         updated_at: DateTime => Sql::DateTime, = crate::value::utcnow();
     }

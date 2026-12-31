@@ -259,7 +259,7 @@ Entwurf für den Fernzugang (Vorschlag, noch zu entscheiden):
 
 ## Die Werkzeuge
 
-31 Stück, alle über dieselbe Domänenlogik wie Oberfläche und REST-Schnittstelle. Jedes
+42 Stück, alle über dieselbe Domänenlogik wie Oberfläche und REST-Schnittstelle. Jedes
 prüft dasselbe Recht wie der entsprechende REST-Endpunkt.
 
 | Werkzeug | Recht | Was es liefert |
@@ -295,6 +295,23 @@ prüft dasselbe Recht wie der entsprechende REST-Endpunkt.
 | `set_sensor_failure_defaults(fixed_on_seconds, fixed_off_seconds, recovery_seconds, recovery_samples, warm_restart_hysteresis_k, emergency_setpoint_c, curve_points=None, profile_name=None)` | `setting.manage` | speichert Profil und Notsollwert zusammen |
 | `read_sensor_failure_policy(zone_id)` | `zone.read` | wirksame und eigene Notbetriebs-Einstellungen einer Zone samt Ausgleichswerten ihrer Thermostat-Aktor-Zuordnungen |
 | `set_sensor_failure_policy(zone_id, enabled, profile_id=None, emergency_setpoint_c=None, backup_offsets=None)` | `zone.manage` (zusätzlich `device.manage` für `backup_offsets`) | setzt Aktivierung, Profil-/Notsollwert-Herkunft, optional Ausgleichswerte |
+| `list_meter_points()` | `meter.read` oder `meter.manage` | Messstellen der Wasserzähler mit Empfang; Stand und Dauerlauf nur mit `meter.read` für die Messstelle |
+| `read_consumption(point_id, period="day", date=None)` | `meter.read` | Verbrauch des Tages, Monats oder Jahres; `total: null` heißt: keine Werte |
+| `acknowledge_flow(point_id, answer)` | `meter.read` | beantwortet einen Dauerlauf: `all_ok` oder `remind_tomorrow` |
+| `list_discovered_meters()` | `meter.manage` | gemeldete, noch nicht übernommene Zähler, ohne Werte |
+| `dismiss_discovered_meter(discovered_id)` | `meter.manage` | blendet einen Fund bis zum Neustart aus |
+| `adopt_meter(discovered_id, name, zone_id=None, start_value=None)` | `meter.manage` | legt eine Messstelle an |
+| `update_meter_point(point_id, name, zone_id)` | `meter.manage` | Name und Raum (`zone_id: null`: ohne Raum) |
+| `replace_meter(point_id, discovered_id, end_value, start_value=None, at=None)` | `meter.manage` | Zählertausch |
+| `remove_meter_point(point_id, keep_values)` | `meter.manage` | entfernt den Zähler; `keep_values=false` löscht den Verlauf endgültig |
+| `read_meter_settings()` | `meter.manage` | Dauerlauf, Stichtag, Aufbewahrung |
+| `set_meter_settings(flow_alert_enabled, flow_alert_hours, cutoff_month, cutoff_day, reading_retention_days, day_retention_days)` | `meter.manage` | speichert alle Vorgaben |
+
+**Wasserzähler:** Regeln und Felder wie in [REST](api.md#wasserzähler). `meter.read` gilt je Raum und steht in
+keiner Token-Vorauswahl. Gefundene Zähler hält nur der laufende Dienst im Arbeitsspeicher: Über stdio und im
+Betrieb auf eigenem Port (`--http`) melden `list_discovered_meters`, `dismiss_discovered_meter`, `adopt_meter`
+und `replace_meter` das und ändern nichts. Die Zähler-Werkzeuge stehen nicht im Änderungsprotokoll
+(`revert_change`), nur im Audit-Protokoll.
 
 Eine nicht sichtbare Zone wird wie eine unbekannte behandelt — die Antwort verrät nicht,
 dass es sie gibt.

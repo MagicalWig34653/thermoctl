@@ -508,6 +508,17 @@ anlagenweit zu gelten. Jede Gruppe trägt außerdem das **Oberflächen-Profil** 
 Wohnung, siehe oben; es sperrt nichts); beim Upgrade behält jede bestehende Gruppe das Anlagenprofil, für eine
 Mietergruppe wird das Profil ausdrücklich auf Wohnung gestellt.
 
+Das Recht, den **Wasserverbrauch** zu sehen (`meter.read`), hat keine Gruppe von selbst, auch nicht die Verwaltung.
+Wer ihn sehen soll, bekommt es hier, auf Wunsch nur für einzelne Räume.
+
+![Personen & Rechte, Gruppe „Bewohner Bad“: das Recht „Wasserverbrauch und Zählerstände sehen“ nur für den Raum Bad angehakt](bilder/wasserzaehler/rechte-hell.png)
+
+Über [REST](api.md#wasserzähler) und [MCP](mcp.md) sieht so jedes Konto nur, was sein Recht hergibt
+([Probelauf mit erfundenen Werten](bilder/wasserzaehler/rest-mcp-probelauf.png),
+[dunkle Ansicht der Rechte](bilder/wasserzaehler/rechte-dunkel.png),
+Rechte auf dem Handy [hell](bilder/wasserzaehler/rechte-handy-hell.png) und
+[dunkel](bilder/wasserzaehler/rechte-handy-dunkel.png)).
+
 **Vorschau:** In der Benutzerliste zeigt „Vorschau“, wie die Oberfläche für eine Person
 aussieht — Navigation (als Baum, nicht klickbar), ihre Rechte als Liste und ihre Übersicht.
 Das ist reine Ansicht: Man meldet sich nicht als diese Person an und kann nichts verändern.

@@ -12,9 +12,14 @@ from starlette.routing import Route
 from thermoctl.config import Settings
 from thermoctl.mcp import http_auth, server
 from thermoctl.mcp.oauth_routes import build_oauth_routes
+from thermoctl.services import metering
 
 
-def create_mcp_asgi_app(settings: Settings, factory: sessionmaker[Session]) -> Starlette:
+def create_mcp_asgi_app(
+    settings: Settings,
+    factory: sessionmaker[Session],
+    meter_inbox: metering.MeterInbox | None = None,
+) -> Starlette:
     """Baut den MCP-Endpunkt mit Tokenprüfung und eigenem SDK-Lifespan."""
     from mcp.server.transport_security import TransportSecuritySettings
 
@@ -41,7 +46,7 @@ def create_mcp_asgi_app(settings: Settings, factory: sessionmaker[Session]) -> S
         return plaintext
 
     mcp_server = server._mcp_server_class()("thermoctl")
-    server._register_tools(mcp_server, factory, token_source)
+    server._register_tools(mcp_server, factory, token_source, meter_inbox)
     sdk_app = cast(Any, mcp_server).streamable_http_app(
         streamable_http_path="/",
         stateless_http=True,

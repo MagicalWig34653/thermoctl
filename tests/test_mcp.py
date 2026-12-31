@@ -410,6 +410,18 @@ def test_the_registered_mcp_tools_have_descriptions_and_call_the_adapter_functio
         "set_sensor_failure_defaults",
         "read_sensor_failure_policy",
         "set_sensor_failure_policy",
+        # The water meter tools are called in `test_meter_mcp.py`.
+        "list_meter_points",
+        "read_consumption",
+        "acknowledge_flow",
+        "list_discovered_meters",
+        "dismiss_discovered_meter",
+        "adopt_meter",
+        "update_meter_point",
+        "replace_meter",
+        "remove_meter_point",
+        "read_meter_settings",
+        "set_meter_settings",
     }
     descriptions = {
         name: getattr(tool, "__doc__", None) for name, tool in tools.items()

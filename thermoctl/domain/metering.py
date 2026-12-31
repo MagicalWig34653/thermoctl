@@ -159,6 +159,17 @@ def cutoff_date(year: int, month: int, day: int) -> date:
     return date(year, month, min(day, monthrange(year, month)[1]))
 
 
+def flow_confirmed(
+    readings: Sequence[tuple[datetime, Decimal]], confirmed_at: datetime, now: datetime
+) -> bool:
+    """Whether an "all fine" given at `confirmed_at` still holds: the counter rose in every
+    full hour from that one on."""
+    first = as_utc(confirmed_at).replace(minute=0, second=0, microsecond=0)
+    current = as_utc(now).replace(minute=0, second=0, microsecond=0)
+    hours = (current - first) // timedelta(hours=1)
+    return hours <= 0 or continuous_flow(readings, now, hours)
+
+
 def continuous_flow(
     readings: Sequence[tuple[datetime, Decimal]], now: datetime, hours: int = FLOW_HOURS
 ) -> bool:

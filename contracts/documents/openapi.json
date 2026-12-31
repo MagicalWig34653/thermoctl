@@ -1,6 +1,21 @@
 {
   "components": {
     "schemas": {
+      "AcknowledgeFlow": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "all_ok or remind_tomorrow",
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AcknowledgeFlow",
+        "type": "object"
+      },
       "ActuatorEmergencyResponse": {
         "description": "One actuator assignment's current Notbetrieb state -- part of\n`GET /api/v1/zones/{id}/emergency-state` (Auftrag 8b item 3).",
         "properties": {
@@ -128,6 +143,50 @@
           "restore_status_text"
         ],
         "title": "ActuatorEmergencyResponse",
+        "type": "object"
+      },
+      "AdoptMeter": {
+        "additionalProperties": false,
+        "properties": {
+          "discovered_id": {
+            "title": "Discovered Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Value"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          }
+        },
+        "required": [
+          "discovered_id",
+          "name"
+        ],
+        "title": "AdoptMeter",
         "type": "object"
       },
       "BackupOffsetResponse": {
@@ -955,6 +1014,47 @@
         "title": "DeviceResponse",
         "type": "object"
       },
+      "DiscoveredMeterResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "meter_number": {
+            "title": "Meter Number",
+            "type": "string"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Received At"
+          },
+          "reception": {
+            "title": "Reception",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "meter_number",
+          "kind",
+          "received_at",
+          "reception"
+        ],
+        "title": "DiscoveredMeterResponse",
+        "type": "object"
+      },
       "EmergencyStateResponse": {
         "description": "`GET /api/v1/zones/{id}/emergency-state` -- read-only, `zone.read`,\nsame zone isolation as every other per-zone endpoint (`_visible_zone`).",
         "properties": {
@@ -1359,6 +1459,296 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "MeterBucketResponse": {
+        "properties": {
+          "consumption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumption"
+          },
+          "estimated": {
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "consumption",
+          "estimated"
+        ],
+        "title": "MeterBucketResponse",
+        "type": "object"
+      },
+      "MeterConsumptionResponse": {
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/MeterBucketResponse"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "estimated": {
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "last_received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Received At"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "point_id": {
+            "title": "Point Id",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no values, which is not zero",
+            "title": "Total"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "point_id",
+          "period",
+          "start",
+          "end",
+          "unit",
+          "total",
+          "estimated",
+          "buckets",
+          "last_received_at"
+        ],
+        "title": "MeterConsumptionResponse",
+        "type": "object"
+      },
+      "MeterPointResponse": {
+        "properties": {
+          "consumption_visible": {
+            "title": "Consumption Visible",
+            "type": "boolean"
+          },
+          "continuous_flow": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuous Flow"
+          },
+          "counter_went_down": {
+            "title": "Counter Went Down",
+            "type": "boolean"
+          },
+          "flow_alert": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flow Alert"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "installed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed At"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Received At"
+          },
+          "meter_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "reception": {
+            "description": "good, weak or none",
+            "title": "Reception",
+            "type": "string"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "boolean"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          },
+          "zone_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "unit",
+          "zone_id",
+          "zone_name",
+          "removed",
+          "meter_number",
+          "installed_at",
+          "reception",
+          "last_received_at",
+          "counter_went_down",
+          "consumption_visible",
+          "reading",
+          "continuous_flow",
+          "flow_alert"
+        ],
+        "title": "MeterPointResponse",
+        "type": "object"
+      },
+      "MeterSettingsBody": {
+        "additionalProperties": false,
+        "properties": {
+          "cutoff_day": {
+            "title": "Cutoff Day",
+            "type": "integer"
+          },
+          "cutoff_month": {
+            "title": "Cutoff Month",
+            "type": "integer"
+          },
+          "day_retention_days": {
+            "title": "Day Retention Days",
+            "type": "integer"
+          },
+          "flow_alert_enabled": {
+            "title": "Flow Alert Enabled",
+            "type": "boolean"
+          },
+          "flow_alert_hours": {
+            "title": "Flow Alert Hours",
+            "type": "integer"
+          },
+          "reading_retention_days": {
+            "title": "Reading Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flow_alert_enabled",
+          "flow_alert_hours",
+          "cutoff_month",
+          "cutoff_day",
+          "reading_retention_days",
+          "day_retention_days"
+        ],
+        "title": "MeterSettingsBody",
+        "type": "object"
+      },
       "ModeResponse": {
         "properties": {
           "code": {
@@ -1571,6 +1961,58 @@
           "last_reset"
         ],
         "title": "PiStateResponse",
+        "type": "object"
+      },
+      "ReplaceMeter": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "discovered_id": {
+            "title": "Discovered Id",
+            "type": "string"
+          },
+          "end_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "End Value"
+          },
+          "start_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Value"
+          }
+        },
+        "required": [
+          "discovered_id",
+          "end_value"
+        ],
+        "title": "ReplaceMeter",
         "type": "object"
       },
       "SchedulePointResponse": {
@@ -1843,6 +2285,32 @@
           "expires_at"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "UpdateMeterPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Id"
+          }
+        },
+        "required": [
+          "name",
+          "zone_id"
+        ],
+        "title": "UpdateMeterPoint",
         "type": "object"
       },
       "VacationResponse": {
@@ -3223,6 +3691,523 @@
           }
         ],
         "summary": "Ich"
+      }
+    },
+    "/api/v1/meter-points": {
+      "get": {
+        "description": "Meter points with `meter.read` or `meter.manage`; values only with `meter.read`.",
+        "operationId": "meter_points_api_v1_meter_points_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MeterPointResponse"
+                  },
+                  "title": "Response Meter Points Api V1 Meter Points Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Meter Points"
+      },
+      "post": {
+        "operationId": "adopt_meter_view_api_v1_meter_points_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdoptMeter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterPointResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Adopt Meter View"
+      }
+    },
+    "/api/v1/meter-points/{point_id}": {
+      "delete": {
+        "description": "`keep_values` is required: keep the history, or delete it with the point.",
+        "operationId": "remove_meter_point_view_api_v1_meter_points__point_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep_values",
+            "required": true,
+            "schema": {
+              "title": "Keep Values",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Meter Point View"
+      },
+      "get": {
+        "operationId": "meter_point_api_v1_meter_points__point_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterPointResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Meter Point"
+      },
+      "put": {
+        "operationId": "update_meter_point_view_api_v1_meter_points__point_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeterPoint"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterPointResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Meter Point View"
+      }
+    },
+    "/api/v1/meter-points/{point_id}/acknowledge-flow": {
+      "post": {
+        "operationId": "meter_acknowledge_flow_api_v1_meter_points__point_id__acknowledge_flow_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcknowledgeFlow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterPointResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Meter Acknowledge Flow"
+      }
+    },
+    "/api/v1/meter-points/{point_id}/consumption": {
+      "get": {
+        "description": "Consumption of the day, month or year around `date` (default: today). `meter.read`.",
+        "operationId": "meter_consumption_api_v1_meter_points__point_id__consumption_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterConsumptionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Meter Consumption"
+      }
+    },
+    "/api/v1/meter-points/{point_id}/replace": {
+      "post": {
+        "operationId": "replace_meter_view_api_v1_meter_points__point_id__replace_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "point_id",
+            "required": true,
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceMeter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterPointResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Meter View"
+      }
+    },
+    "/api/v1/meter-settings": {
+      "get": {
+        "operationId": "read_meter_settings_view_api_v1_meter_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Meter Settings View"
+      },
+      "put": {
+        "operationId": "save_meter_settings_view_api_v1_meter_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeterSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Meter Settings View"
+      }
+    },
+    "/api/v1/meters/discovered": {
+      "get": {
+        "operationId": "discovered_meters_api_v1_meters_discovered_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DiscoveredMeterResponse"
+                  },
+                  "title": "Response Discovered Meters Api V1 Meters Discovered Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Discovered Meters"
+      }
+    },
+    "/api/v1/meters/discovered/{discovered_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_discovered_meter_api_v1_meters_discovered__discovered_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "discovered_id",
+            "required": true,
+            "schema": {
+              "title": "Discovered Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dismiss Discovered Meter"
       }
     },
     "/api/v1/modes": {

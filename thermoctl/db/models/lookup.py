@@ -232,4 +232,9 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # das Token des Fleet-Agenten. Liest keine Messwerte; jede Regel steht in
     # `domain/control_probe.py`. Angehängt, nicht einsortiert (siehe oben).
     ("control.probe", "Stellprobe: einen Ausgang höchstens 5 Minuten einschalten", False),
+    # Water meters (card 0E1BC613). `meter.read` shows consumption, which says who is at
+    # home: per room, and nobody gets it by itself (no example group, no token preset).
+    # `meter.manage` administers meters and on purpose shows no consumption. Appended.
+    ("meter.read", "Wasserverbrauch und Zählerstände sehen", True),
+    ("meter.manage", "Zähler übernehmen, tauschen, entfernen und einstellen", False),
 ]

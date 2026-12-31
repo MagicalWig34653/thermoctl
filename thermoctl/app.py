@@ -524,7 +524,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.external_zigbee = None
     app.state.publication_state = PublicationState()
     app.state.meter_radio = meter_radio.MeterRadio()
-    app.state.meter_inbox = metering.MeterInbox()
+    # Cleared, not replaced: the MCP tools hold this very object.
+    app.state.meter_inbox.clear()
     app.state.zigbee_map = ZigbeeMapState()
     # No network call happens here -- `ForecastCache` fetches lazily, on the first
     # cycle that finds the feature configured. Set up unconditionally (unlike the
@@ -854,12 +855,16 @@ def create_app() -> FastAPI:
     # Process start (naive UTC, like every database timestamp); read-only, only used to
     # tell "still determining the role" from a real standby in the UI.
     app.state.process_started_at = utcnow()
+    # Before the MCP app: its tools share the discovered meters with the receiver.
+    app.state.meter_inbox = metering.MeterInbox()
     app.state.mcp_http_app = None
     if settings.mcp_mode == "path":
         try:
             from thermoctl.mcp.http_app import create_mcp_asgi_app
 
-            mcp_app = create_mcp_asgi_app(settings, app.state.session_factory)
+            mcp_app = create_mcp_asgi_app(
+                settings, app.state.session_factory, app.state.meter_inbox
+            )
         except RuntimeError as exc:
             if "Das optionale MCP-Paket fehlt" not in str(exc):
                 raise

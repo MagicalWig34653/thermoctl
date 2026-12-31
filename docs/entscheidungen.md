@@ -2,6 +2,32 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-31 · Gleichzeitig gelöschte Zeile ist eine gleichzeitige Änderung (Karte 0E1BC613)
+
+`serialized_change` behandelt `StaleDataError` wie die übrigen Kollisionen (409 statt 500). Grund: Der
+MariaDB-Lauf der CI traf beim Profilwechsel gegen das Löschen derselben Gruppe auf eine 500; der Fehler stammt
+nicht aus den Wasserzählern. Behoben am zentralen Schutz statt je Endpunkt.
+
+## 2026-12-28 · Wasserzähler: Rechte, REST und MCP (Karte 0E1BC613)
+
+- **`meter.read` in keiner Gruppe, auch nicht in „Verwaltung“ bei der Ersteinrichtung.** Grund: Die Karte sagt „in
+  keiner Gruppe vorbelegt“; der Verbrauch sagt, wer zu Hause ist. Wer Gruppen verwaltet, gibt es sich selbst.
+- **`meter.manage` ist anlagenweit** und geht beim Upgrade an Gruppen mit anlagenweitem `device.manage`. Grund: Funde
+  haben keinen Raum; ohne die Zuteilung könnte nach dem Upgrade niemand einen Zähler übernehmen.
+- **Liste und Einzelabruf auch mit `meter.manage` allein**, dann ohne Werte. Grund: Konzept Abschnitt 5 („zeigt Nummer,
+  Raum und Empfang“); zum Verwalten braucht es die Messstellen.
+- **Verschieben schützt den Verlauf:** In einen Raum, dessen Verbrauch man sieht, kommt eine Messstelle nur mit
+  `meter.read` für den bisherigen Raum. Entfernen und neu Übernehmen bleibt möglich: Stand und neuer Verbrauch sind
+  dann sichtbar, der Verlauf nicht. Das verlangt `meter.manage` und steht im Audit-Protokoll.
+- **Tausch ohne `meter.read`:** Ein Endstand unter dem letzten Stand wird auf diesen angehoben statt abgelehnt. Grund:
+  Sonst lässt sich der Zählerstand durch Probieren ermitteln.
+- **Anfangsstand ohne Angabe = gemeldeter Stand**, ohne ihn auszugeben. Der Endstand beim Tausch ist immer anzugeben.
+- **Stichtag nur in den Vorgaben**, auf alle Messstellen geschrieben. Grund: Das Konzept führt ihn unter „Hinweise und
+  Aufbewahrung“, nicht bei der Messstelle.
+- **Grenzen:** Empfang `weak` unter −90 dBm (Annahme, nicht am Gerät gemessen); Dauerlauf 1 bis 48 Stunden;
+  Stundenwerte 3 bis 365 Tage (der Dauerlauf braucht bis zu 49 Stunden), Tageswerte 31 bis 3650 Tage.
+- **Kein Schalter für die Dauerlauf-Meldung**, solange keine Meldung gesendet wird.
+
 ## 2026-12-28 · Die neuen Wörter gelten auch nach außen (Karte 404D31D2, Abnahme)
 
 Entscheidung: „eingeschaltet“, „nur zur Probe“ und „fester Rhythmus“ ersetzen die alten Wörter auch in den Namen für

@@ -123,7 +123,7 @@ PERMISSION_AREAS: list[tuple[str, str, list[str]]] = [
         "Was im Alltag gebraucht wird.",
         [
             "zone.read", "setpoint.write", "override.create", "override.cancel",
-            "report.create",
+            "report.create", "meter.read",
         ],
     ),
     (
@@ -133,8 +133,8 @@ PERMISSION_AREAS: list[tuple[str, str, list[str]]] = [
     ),
     (
         "Geräte",
-        "Sensoren, Ventile und ihre Zuordnung zu Zonen.",
-        ["device.read", "device.manage"],
+        "Sensoren, Ventile und ihre Zuordnung zu Zonen, dazu die Wasserzähler.",
+        ["device.read", "device.manage", "meter.manage"],
     ),
     (
         "Betrieb der Anlage",

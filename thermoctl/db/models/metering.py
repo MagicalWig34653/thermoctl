@@ -31,6 +31,10 @@ class MeterPoint(TimestampMixin, Base):
     )
     cutoff_month: Mapped[int] = mapped_column(Integer, default=12, nullable=False)
     cutoff_day: Mapped[int] = mapped_column(Integer, default=31, nullable=False)
+    # "All fine" for the continuous flow: holds until an hour without consumption.
+    flow_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # "Remind me tomorrow".
+    flow_snoozed_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Meter(Base):

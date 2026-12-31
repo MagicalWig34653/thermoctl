@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from dataclasses import asdict
 from datetime import date, datetime
 from decimal import Decimal
 from functools import wraps
@@ -80,6 +81,7 @@ from thermoctl.domain.zone_settings import (
     sensor_failure_parameters,
 )
 from thermoctl.mcp.http_auth import current_key_prefix
+from thermoctl.services import meter_management, metering
 from thermoctl.services.emergency_state import zone_emergency_view
 
 log = logging.getLogger("thermoctl.mcp")
@@ -92,6 +94,7 @@ _REJECTIONS = (
     ControlError,
     DomainError,
     HistoryRangeError,
+    meter_management.MeterError,
     ParameterOutOfRange,
     PiInterventionError,
     PolicyError,
@@ -1104,6 +1107,135 @@ def revert_change(
     return {"status": "reverted", **_change_entry(view)}
 
 
+# --- water meters (card 0E1BC613); rights and rules: services/meter_management.py ----
+
+
+def _plain(value: Any) -> Any:
+    """A view of the service as JSON values: amounts as text, times with their offset."""
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    return value
+
+
+def _meter_view(view: Any) -> dict[str, object]:
+    return cast(dict[str, object], _plain(asdict(view)))
+
+
+def list_meter_points(
+    session: Session, plaintext: str, inbox: metering.MeterInbox | None = None
+) -> list[dict[str, object]]:
+    """Meter points and their counter values; values need `meter.read` for that point."""
+    _token, principal = _log_in(session, plaintext)
+    return [_meter_view(v) for v in meter_management.list_points(session, principal, inbox)]
+
+
+def read_consumption(
+    session: Session, plaintext: str, point_id: int, period: str = "day",
+    date: str | None = None,
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    return _meter_view(
+        meter_management.consumption(session, principal, point_id, period, date)
+    )
+
+
+def acknowledge_flow(
+    session: Session, plaintext: str, point_id: int, answer: str,
+    inbox: metering.MeterInbox | None = None,
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    return _meter_view(meter_management.acknowledge_flow(
+        session, principal, point_id, answer, inbox, source="mcp"
+    ))
+
+
+def list_discovered_meters(
+    session: Session, plaintext: str, inbox: metering.MeterInbox | None
+) -> list[dict[str, object]]:
+    _token, principal = _log_in(session, plaintext)
+    return [_meter_view(v) for v in meter_management.discovered(session, principal, inbox)]
+
+
+def dismiss_discovered_meter(
+    session: Session, plaintext: str, discovered_id: str, inbox: metering.MeterInbox | None
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    meter_management.dismiss(session, principal, discovered_id, inbox, source="mcp")
+    return {"dismissed": discovered_id}
+
+
+def adopt_meter(
+    session: Session, plaintext: str, discovered_id: str, name: str,
+    inbox: metering.MeterInbox | None, zone_id: int | None = None,
+    start_value: Decimal | None = None,
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    return _meter_view(meter_management.adopt(
+        session, principal, inbox, discovered_id=discovered_id, name=name, zone_id=zone_id,
+        start_value=start_value, source="mcp",
+    ))
+
+
+def update_meter_point(
+    session: Session, plaintext: str, point_id: int, name: str, zone_id: int | None,
+    inbox: metering.MeterInbox | None = None,
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    return _meter_view(meter_management.update_point(
+        session, principal, point_id, name=name, zone_id=zone_id, inbox=inbox, source="mcp"
+    ))
+
+
+def replace_meter(
+    session: Session, plaintext: str, point_id: int, discovered_id: str, end_value: Decimal,
+    inbox: metering.MeterInbox | None, start_value: Decimal | None = None,
+    at: datetime | None = None,
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    return _meter_view(meter_management.replace(
+        session, principal, inbox, point_id, discovered_id=discovered_id,
+        end_value=end_value, start_value=start_value, at=at, source="mcp",
+    ))
+
+
+def remove_meter_point(
+    session: Session, plaintext: str, point_id: int, keep_values: bool
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    meter_management.remove(
+        session, principal, point_id, keep_values=keep_values, source="mcp"
+    )
+    return {"removed": point_id}
+
+
+def read_meter_settings(session: Session, plaintext: str) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    return asdict(meter_management.read_settings(session, principal))
+
+
+def set_meter_settings(
+    session: Session, plaintext: str, flow_alert_enabled: bool, flow_alert_hours: int,
+    cutoff_month: int, cutoff_day: int, reading_retention_days: int,
+    day_retention_days: int,
+) -> dict[str, object]:
+    _token, principal = _log_in(session, plaintext)
+    values = meter_management.MeterSettings(
+        flow_alert_enabled=flow_alert_enabled, flow_alert_hours=flow_alert_hours,
+        cutoff_month=cutoff_month, cutoff_day=cutoff_day,
+        reading_retention_days=reading_retention_days,
+        day_retention_days=day_retention_days,
+    )
+    return asdict(
+        meter_management.save_settings(session, principal, values, source="mcp")
+    )
+
+
 def _mcp_server_class() -> Callable[[str], _McpServer]:
     try:
         # Two paths, because the two common MCP versions keep the server class in
@@ -1182,6 +1314,7 @@ def _register_tools(
     server: _McpServer,
     factory: sessionmaker[Session],
     plaintext: str | Callable[[], str],
+    meter_inbox: metering.MeterInbox | None = None,
 ) -> None:
     """Registriert die Werkzeuge.
 
@@ -1474,6 +1607,100 @@ def _register_tools(
         with session_scope(factory) as session:
             return move_schedule_point(
                 session, current(), zone_id, point_id, weekday, minute
+            )
+
+    @server.tool(name="list_meter_points")
+    def mcp_list_meter_points() -> list[dict[str, object]]:
+        """Water meter points with reading and continuous flow (needs `meter.read`;
+        `meter.manage` alone shows number, room and reception only)."""
+        with session_scope(factory) as session:
+            return list_meter_points(session, current(), meter_inbox)
+
+    @server.tool(name="read_consumption")
+    def mcp_read_consumption(
+        point_id: int, period: str = "day", date: str | None = None
+    ) -> dict[str, object]:
+        """Water consumption of the day, month or year around `date` (YYYY-MM-DD,
+        default today); `period` is day, month or year. A total of null means no values."""
+        with session_scope(factory) as session:
+            return read_consumption(session, current(), point_id, period, date)
+
+    @server.tool(name="acknowledge_flow")
+    def mcp_acknowledge_flow(point_id: int, answer: str) -> dict[str, object]:
+        """Answers a continuous flow: all_ok (until an hour without consumption) or
+        remind_tomorrow. Only say all_ok if the resident said so."""
+        with session_scope(factory) as session:
+            return acknowledge_flow(session, current(), point_id, answer, meter_inbox)
+
+    @server.tool(name="list_discovered_meters")
+    def mcp_list_discovered_meters() -> list[dict[str, object]]:
+        """Meters the receiver reports that nobody has adopted (no values)."""
+        with session_scope(factory) as session:
+            return list_discovered_meters(session, current(), meter_inbox)
+
+    @server.tool(name="dismiss_discovered_meter")
+    def mcp_dismiss_discovered_meter(discovered_id: str) -> dict[str, object]:
+        """Hides a discovered meter until the next restart."""
+        with session_scope(factory) as session:
+            return dismiss_discovered_meter(session, current(), discovered_id, meter_inbox)
+
+    @server.tool(name="adopt_meter")
+    def mcp_adopt_meter(
+        discovered_id: str, name: str, zone_id: int | None = None,
+        start_value: Decimal | None = None,
+    ) -> dict[str, object]:
+        """Creates a meter point for a discovered meter. Without `start_value` it counts
+        from the value the receiver reported."""
+        with session_scope(factory) as session:
+            return adopt_meter(
+                session, current(), discovered_id, name, meter_inbox, zone_id, start_value
+            )
+
+    @server.tool(name="update_meter_point")
+    def mcp_update_meter_point(
+        point_id: int, name: str, zone_id: int | None
+    ) -> dict[str, object]:
+        """Renames a meter point and sets its room; `zone_id` null removes the room."""
+        with session_scope(factory) as session:
+            return update_meter_point(
+                session, current(), point_id, name, zone_id, meter_inbox
+            )
+
+    @server.tool(name="replace_meter")
+    def mcp_replace_meter(
+        point_id: int, discovered_id: str, end_value: Decimal,
+        start_value: Decimal | None = None, at: datetime | None = None,
+    ) -> dict[str, object]:
+        """Replaces the meter of a point by a discovered one; `end_value` is the last
+        counter value of the old meter."""
+        with session_scope(factory) as session:
+            return replace_meter(
+                session, current(), point_id, discovered_id, end_value, meter_inbox,
+                start_value, at,
+            )
+
+    @server.tool(name="remove_meter_point")
+    def mcp_remove_meter_point(point_id: int, keep_values: bool) -> dict[str, object]:
+        """Removes a meter. keep_values=false deletes its history for good."""
+        with session_scope(factory) as session:
+            return remove_meter_point(session, current(), point_id, keep_values)
+
+    @server.tool(name="read_meter_settings")
+    def mcp_read_meter_settings() -> dict[str, object]:
+        """Settings of the water meters (continuous flow, cutoff date, retention)."""
+        with session_scope(factory) as session:
+            return read_meter_settings(session, current())
+
+    @server.tool(name="set_meter_settings")
+    def mcp_set_meter_settings(
+        flow_alert_enabled: bool, flow_alert_hours: int, cutoff_month: int,
+        cutoff_day: int, reading_retention_days: int, day_retention_days: int,
+    ) -> dict[str, object]:
+        """Writes all settings of the water meters."""
+        with session_scope(factory) as session:
+            return set_meter_settings(
+                session, current(), flow_alert_enabled, flow_alert_hours, cutoff_month,
+                cutoff_day, reading_retention_days, day_retention_days,
             )
 
 

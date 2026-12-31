@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import Select, select
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from thermoctl import audit
 from thermoctl.db.base import utcnow
@@ -133,7 +134,8 @@ def serialized_change(session: Session) -> Iterator[None]:
     The collision with another change can surface anywhere up to the commit: at a locking
     read (`_locked`), at the `UPDATE`/`DELETE`/`INSERT` of the change itself (snapshot
     isolation refuses to overwrite a row the other transaction committed meanwhile), or at
-    a foreign key the other transaction broke. Every such error becomes `ConcurrentChange`
+    a foreign key the other transaction broke, or a row it deleted so that the change
+    matches nothing (`StaleDataError`). Every such error becomes `ConcurrentChange`
     with the transaction rolled back, nothing changed -- never a 500, and the commit is made
     here, inside the guard, not after the response.
     """
@@ -146,6 +148,12 @@ def serialized_change(session: Session) -> Iterator[None]:
             raise
         session.rollback()
         raise _collision(exc) from exc
+    except StaleDataError as exc:
+        session.rollback()
+        log.warning(
+            "Gleichzeitige Verwaltungsänderung abgewiesen", extra={"fehler": str(exc)[:200]}
+        )
+        raise ConcurrentChange(_COLLISION_MESSAGE) from exc
 
 
 def _locked(session: Session, statement: Select[Any]) -> Sequence[Any]:

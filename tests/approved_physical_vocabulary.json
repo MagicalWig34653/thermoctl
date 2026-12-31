@@ -582,7 +582,7 @@
       "Die Regelung einschalten"
     ],
     "thermoctl/domain/authz.py": [
-      "Sensoren, Ventile und ihre Zuordnung zu Zonen.",
+      "Sensoren, Ventile und ihre Zuordnung zu Zonen, dazu die Wasserzähler.",
       "Globale Vorgaben und die gespeicherte Freigabe. Erst nach einem Neustart gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle an gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur den Betriebszustand und ändert nichts. Die Stellprobe schaltet einen Ausgang höchstens 5 Minuten ein, nur bei eingeschalteter Regelung."
     ],
     "thermoctl/domain/change_log.py": [

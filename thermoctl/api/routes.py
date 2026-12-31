@@ -1,4 +1,6 @@
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Annotated
@@ -9,7 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from thermoctl.api.schemas import (
+    AcknowledgeFlow,
     ActuatorEmergencyResponse,
+    AdoptMeter,
     BackupOffsetResponse,
     BoostResponse,
     ControlParametersResponse,
@@ -24,20 +28,26 @@ from thermoctl.api.schemas import (
     CurvePointResponse,
     DeviceCommandResponse,
     DeviceResponse,
+    DiscoveredMeterResponse,
     EmergencyStateResponse,
     HealthResponse,
+    MeterConsumptionResponse,
+    MeterPointResponse,
+    MeterSettingsBody,
     ModeResponse,
     MoveSchedulePoint,
     OverrideResponse,
     PiLastResetResponse,
     PiPendingResponse,
     PiStateResponse,
+    ReplaceMeter,
     SchedulePointResponse,
     SensorFailureDefaultsResponse,
     SetArmed,
     SetpointResponse,
     SourceComparisonResponse,
     TokenResponse,
+    UpdateMeterPoint,
     VacationResponse,
     WriteControl,
     WriteControlParameters,
@@ -136,7 +146,7 @@ from thermoctl.domain.zone_settings import (
     set_parameter,
 )
 from thermoctl.domain.zones import ZoneNameTaken, create_zone, delete_zone, update_zone
-from thermoctl.services import control_probe
+from thermoctl.services import control_probe, meter_management, metering
 from thermoctl.services.emergency_state import zone_emergency_view
 from thermoctl.services.health_report import health_report
 
@@ -1395,3 +1405,181 @@ def set_zone_pi_integral(
     except pi_intervention.PiInterventionError as exc:
         raise _pi_intervention_error(exc) from exc
     return _pi_state_response(session, zone, view)
+
+
+# --- water meters (card 0E1BC613) ----------------------------------------------------
+# Rights and rules are in `services/meter_management.py`.
+
+_METER_STATUS = {
+    "validation": status.HTTP_422_UNPROCESSABLE_CONTENT,
+    "conflict": status.HTTP_409_CONFLICT,
+    "busy": status.HTTP_409_CONFLICT,
+    "unavailable": status.HTTP_503_SERVICE_UNAVAILABLE,
+}
+
+
+@contextmanager
+def _meter_errors() -> Iterator[None]:
+    try:
+        yield
+    except Forbidden as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    except meter_management.MeterNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except meter_management.MeterError as exc:
+        raise HTTPException(_METER_STATUS[exc.code], exc.message) from exc
+
+
+def _inbox(request: Request) -> metering.MeterInbox:
+    inbox: metering.MeterInbox = request.app.state.meter_inbox
+    return inbox
+
+
+@router.get("/meter-points", response_model=list[MeterPointResponse])
+def meter_points(
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> list[object]:
+    """Meter points with `meter.read` or `meter.manage`; values only with `meter.read`."""
+    with _meter_errors():
+        return list(meter_management.list_points(session, principal, inbox))
+
+
+@router.get("/meter-points/{point_id}", response_model=MeterPointResponse)
+def meter_point(
+    point_id: int,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> object:
+    with _meter_errors():
+        return meter_management.get_point(session, principal, point_id, inbox)
+
+
+@router.get("/meter-points/{point_id}/consumption", response_model=MeterConsumptionResponse)
+def meter_consumption(
+    point_id: int,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    period: str = "day",
+    date: str | None = None,
+) -> object:
+    """Consumption of the day, month or year around `date` (default: today). `meter.read`."""
+    with _meter_errors():
+        return meter_management.consumption(session, principal, point_id, period, date)
+
+
+@router.post("/meter-points/{point_id}/acknowledge-flow", response_model=MeterPointResponse)
+def meter_acknowledge_flow(
+    point_id: int,
+    body: AcknowledgeFlow,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> object:
+    with _meter_errors():
+        return meter_management.acknowledge_flow(
+            session, principal, point_id, body.answer, inbox, source="api"
+        )
+
+
+@router.get("/meters/discovered", response_model=list[DiscoveredMeterResponse])
+def discovered_meters(
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> list[object]:
+    with _meter_errors():
+        return list(meter_management.discovered(session, principal, inbox))
+
+
+@router.post(
+    "/meters/discovered/{discovered_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT
+)
+def dismiss_discovered_meter(
+    discovered_id: str,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> None:
+    with _meter_errors():
+        meter_management.dismiss(session, principal, discovered_id, inbox, source="api")
+
+
+@router.post(
+    "/meter-points", response_model=MeterPointResponse, status_code=status.HTTP_201_CREATED
+)
+def adopt_meter_view(
+    body: AdoptMeter,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> object:
+    with _meter_errors():
+        return meter_management.adopt(
+            session, principal, inbox, source="api", **body.model_dump()
+        )
+
+
+@router.put("/meter-points/{point_id}", response_model=MeterPointResponse)
+def update_meter_point_view(
+    point_id: int,
+    body: UpdateMeterPoint,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> object:
+    with _meter_errors():
+        return meter_management.update_point(
+            session, principal, point_id, name=body.name, zone_id=body.zone_id,
+            inbox=inbox, source="api",
+        )
+
+
+@router.post("/meter-points/{point_id}/replace", response_model=MeterPointResponse)
+def replace_meter_view(
+    point_id: int,
+    body: ReplaceMeter,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+    inbox: Annotated[metering.MeterInbox, Depends(_inbox)],
+) -> object:
+    with _meter_errors():
+        return meter_management.replace(
+            session, principal, inbox, point_id, source="api", **body.model_dump()
+        )
+
+
+@router.delete("/meter-points/{point_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_meter_point_view(
+    point_id: int,
+    keep_values: bool,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> None:
+    """`keep_values` is required: keep the history, or delete it with the point."""
+    with _meter_errors():
+        meter_management.remove(
+            session, principal, point_id, keep_values=keep_values, source="api"
+        )
+
+
+@router.get("/meter-settings", response_model=MeterSettingsBody)
+def read_meter_settings_view(
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> object:
+    with _meter_errors():
+        return meter_management.read_settings(session, principal)
+
+
+@router.put("/meter-settings", response_model=MeterSettingsBody)
+def save_meter_settings_view(
+    body: MeterSettingsBody,
+    session: Annotated[Session, Depends(get_session, scope="function")],
+    principal: Annotated[Principal, Depends(_principal)],
+) -> object:
+    with _meter_errors():
+        values = meter_management.MeterSettings(**body.model_dump())
+        return meter_management.save_settings(session, principal, values, source="api")
