@@ -327,6 +327,7 @@
       {/if}
       {#if actionError}<Notice tone="error">{actionError}</Notice>{/if}
 
+      {#if status.state !== 'off'}
       <div class="flex flex-wrap gap-2">
         <Button variant="outline" class="min-h-10" disabled={loading} onclick={load}>Status neu laden</Button>
         {#if answering && fabrics.length}
@@ -376,6 +377,7 @@
           </div>
         </div>
       </details>
+      {/if}
     </div>
   {/if}
 

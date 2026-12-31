@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { useApp } from '$lib/context';
+  import { decimalComma } from '$lib/rooms/decimal';
   import { createSettingsStore } from '$lib/operations/settings.svelte';
   import { createSaver } from '$lib/operations/saver.svelte';
   import {
@@ -80,7 +81,7 @@
     }
   }
 
-  const hint = (f: NumberField) => `Erlaubt: ${f.minimum.replace('.', ',')} bis ${f.maximum.replace('.', ',')}`;
+  const hint = (f: NumberField) => `Erlaubt: ${decimalComma(f.minimum)} bis ${decimalComma(f.maximum)}`;
   const helpFor = (name: string) =>
     name === 'default_hysteresis_k' ? 'hysteresis' : name === 'default_min_on_seconds' || name === 'default_min_off_seconds' ? 'min_times' : undefined;
 </script>

@@ -22,6 +22,13 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
   Stundenwerte 3 bis 365 Tage (der Dauerlauf braucht bis zu 49 Stunden), Tageswerte 31 bis 3650 Tage.
 - **Kein Schalter für die Dauerlauf-Meldung**, solange keine Meldung gesendet wird.
 
+## 2026-12-28 · Die neuen Wörter gelten auch nach außen (Karte 404D31D2, Abnahme)
+
+Entscheidung: „eingeschaltet“, „nur zur Probe“ und „fester Rhythmus“ ersetzen die alten Wörter auch in den Namen für
+Home Assistant und Apple Home, in MCP-Beschreibungen und in gespeicherten Bezeichnungen (Migration `a41d9c02e7b5`,
+nur Daten). Kennungen (`unique_id`, Topics, Rechtecodes) bleiben. Grund: Die Abnahme beanstandet zwei Namen für
+dasselbe; ein Rest in Home Assistant wäre genau das. Ein Home-Assistant-Nutzer sieht den neuen Anzeigenamen.
+
 ## 2026-12-27 · Protokollwerte werden erst in der Oberfläche übersetzt (Karte AC558432)
 
 Entscheidung: Änderungsart, Quelle, Feldnamen, Zeitpunkte und das Dezimalkomma setzt die Ereignisseite
@@ -71,6 +78,20 @@ Glossar, Verlaufsbericht, Anlagen- und Datenflussbild, Projektseite, einzelne Br
 `latest` nur aus einem `v*`-Tag und der ist immer `full`. „Add-on mitziehen“ hängt deshalb am Lauf `CI`.
 (4) `nightly.yml` ist der einzige Zeitplan (ersetzt „keine Zeitpläne“ aus Karte 94D12E76): 01:23 UTC, startet
 `full` nur, wenn der Stand von `main` noch keinen grünen vollen Lauf hat.
+
+## 2026-12-25 · Plus/Minus bei gespeicherter 0 °C geht vom angezeigten Wert aus (Karte D97A8012)
+
+Entscheidung: Ist beim Frostschutz 0 gespeichert, rechnet `step_setpoint` vom angezeigten Wert, den der Aufrufer
+mitgibt, ohne Angabe von 16 °C. Ersetzt wird die 0 nur, solange sie noch dasteht (eine Anweisung mit Bedingung), damit
+von zwei gleichzeitigen Schritten keiner verloren geht. Zeigt die Oberfläche selbst 0,0 (Zeitplanpunkt oder
+Übersteuerung auf Frostschutz), ist das der angezeigte Wert, der Schritt ergibt ±0,5 °C.
+Grund: Ein Druck auf Plus bei angezeigten 16,0° speicherte 0,5 °C. Was eine gespeicherte 0 allgemein bedeutet, bleibt
+offen (Karte A1); Anzeige und Regelung sind unverändert. Die 16 ohne Angabe deckt eine veraltete Seite ab, deren
+Modus inzwischen gewechselt hat.
+Dazu: `POST /ui-api/rooms/{id}/setpoint-step` wiederholt bei zwei sich überlappenden Klicks einmal, wie das Speichern.
+Vorher bekam der zweite unter SQLite „database is locked“ und sein Schritt fehlte (auch ohne gespeicherte 0).
+Nachtrag 2026-12-29: `browser_tests/test_room_mode_setpoints.py` läuft in der CI bei jedem vollen Lauf und bei
+kleinen Oberflächenänderungen (`BROWSER` in `tools/test_level.py`). Grund: Der Ablauf ändert den gespeicherten Frostsollwert.
 
 ## 2026-12-25 · Neuer Raum kommt auch auf gespeicherte Übersichten (Karte 28CE5F73)
 
@@ -149,6 +170,14 @@ Erklärt in [self-hosting.md](self-hosting.md) und in der Aufbau-Anleitung von t
 Befunde und Karten stehen in [pflege-2026-12-25.md](pflege-2026-12-25.md), nichts umgesetzt. Grund: Die Umsetzung folgt
 Karte für Karte. Ob eine gespeicherte 0 °C als Frostsollwert überall als „nicht gesetzt“ oder als 0 °C gilt (Karte A1),
 ist nicht entschieden, weil es das Heizverhalten ändert.
+
+## 2026-12-24 · Dateinamen in Migrationen, Werkzeugen und Tests sind Englisch (Karte 03185885)
+
+- Umbenannt, ohne Alias oder Weiterleitung. Alembic-Kennungen und Historie bleiben, nur der Namensteil danach ändert
+  sich. Grund: Regel „Code nur Englisch“ (18.12.).
+- Unverändert bleiben die Ausgaben der Projektseite (`site/glossar.html`, `glossar.js`, `stil.css`), weil es
+  veröffentlichte Adressen sind.
+- `tests/test_english_file_names.py` hält das fest (Wortliste; bei neuen deutschen Wörtern ergänzen).
 
 ## 2026-12-24 · Pflege: erst Python, dann Rust (Karte E94D908D)
 
@@ -261,7 +290,7 @@ Grund: Den Mieter-Fernzugang gibt es in Fleet noch nicht, und eine Ausnahme vom 
 ## 2026-12-22 · Stromschnitt-Simulation vor dem Hardwarelauf (Karte 4CAA4342)
 
 Entscheidung: `tools/power_cut_simulation.sh` prüft das SQLite-Profil mit dm-flakey-Schnitten (60 Runden, 0 Befunde) und
-benutzt dafür das vorhandene Werkzeug `stromunterbrechung_pruefung.py`; kein zweiter Prüfer. Der Lauf am CM5 bleibt offen.
+benutzt dafür das vorhandene Werkzeug `power_cut_check.py`; kein zweiter Prüfer. Der Lauf am CM5 bleibt offen.
 Grund: SIGKILL verliert keinen Seitencache; der Blockschnitt belegt, dass `synchronous=FULL` wirkt (Gegenprobe NORMAL/OFF rot).
 
 ## 2026-12-20 · Ein Knopf zum Meross-Konto (Karte 53DB05D4)
@@ -359,7 +388,7 @@ Gateways. Er stünde dauerhaft, ohne Frist am Gerät, mit zweitem Schlüssel je 
 
 ## 2026-12-16 · Freigabe-Tag muss der Version der Anwendung entsprechen (Karte BD95CBA5)
 
-Entscheidung: `tools/freigabe_pruefung.py` (läuft in `docker.yml` vor Bau und Push) hält zusätzlich an, wenn ein Tag
+Entscheidung: `tools/release_check.py` (läuft in `docker.yml` vor Bau und Push) hält zusätzlich an, wenn ein Tag
 `v*` auf `HEAD` nicht `v` + `__version__` heißt. `tests/test_package.py` sichert weiter, dass `pyproject.toml` und
 `CHANGELOG.md` zu `__version__` passen. Der Tag `v0.35.0` bleibt, wie er ist: kein Umsetzen, keine Neuveröffentlichung.
 Grund: v0.35.0 wurde getaggt, während die Anwendung noch 0.34.0 meldete; kein Schritt verglich Tag und Version.
@@ -405,7 +434,7 @@ nur noch als `ui_api_rooms._visible_zone`; die Zeitplan-Schnittstelle benutzt si
 `_visible`). `mcp/server.py` hat eine eigene `_visible_zone` mit MCP-Fehlern und bleibt.
 Grund: Das Altsystem ist abgelöst; außerhalb von `tests/` importiert nichts diese Namen (geprüft: Paket,
 `matter-bridge/`, `tools/`, `docker/`, `mutation/`, Add-on-Repository). Vor dem Löschen ein Test, der ihr Fehlen und
-die einzige Sichtbarkeitsprüfung festhält (`tests/test_keine_toten_pfade.py`). Die Wiederherstellung steht in Git.
+die einzige Sichtbarkeitsprüfung festhält (`tests/test_no_dead_paths.py`). Die Wiederherstellung steht in Git.
 
 ## 2026-12-14 · Zigbee-Geräte: Identität ist die IEEE-Adresse, `external_id` bleibt der Name (Karte AFB93230)
 
@@ -420,7 +449,7 @@ und Befehle dürfen nie an andere Hardware gehen.
 ## 2026-12-14 · Stromunterbrechungstest: ein Werkzeug mit Bestätigungsdatei, nichts am Profil (Karte 4CAA4342)
 
 Entscheidung: Profil, `quick_check` und `integrity_check` bleiben, wie am 4.12. entschieden (kein zweites Profil,
-kein Schalter). Für die ≥ 50 echten Stromunterbrechungen am Muster gibt es `tools/stromunterbrechung_pruefung.py`
+kein Schalter). Für die ≥ 50 echten Stromunterbrechungen am Muster gibt es `tools/power_cut_check.py`
 und `docs/stromunterbrechung-abnahme.md`, nicht ausgeführt. Der Schreiber trägt jede bestätigte Stapelnummer
 nach dem Commit mit `fsync` in eine eigene Datei ein, die Prüfung verlangt jeden eingetragenen Stapel vollständig
 in der Datenbank; die Prüfung liest `synchronous` und `journal_mode` von der echten Verbindung zurück.
@@ -551,7 +580,7 @@ Grund: Ohne erste Antwort zeigt der Kiosk zu Recht „Keine Daten“; der Fehler
 
 ## 2026-12-12 · Add-on-CHANGELOG nennt jede übersprungene Version
 
-Entscheidung (Karte BFDDFB23): `tools/addon_nachziehen.py` legt neben dem Abschnitt der Zielversion je einen
+Entscheidung (Karte BFDDFB23): `tools/update_addon.py` legt neben dem Abschnitt der Zielversion je einen
 für jede Version an, die zwischen der Add-on-Version und dem Ziel liegt.
 Grund: Das Add-on stand bei Freigabe 0.33.0 noch auf 0.30.0; die Hinweise aus 0.31.0 und 0.32.0 (geändertes
 Verhalten am Panel) wären verloren gegangen.
@@ -592,7 +621,7 @@ daneben; andere Schalter bekommen nur die Farbe, kein Wort.
 Grund: Die Fußzeile verursachte auf fast jeder Seite 0,08 (sichtbar unter kurzem Platzhalter, beim Füllen aus
 dem Bild). Platz je Seite zu reservieren hätte alle 28 Seiten angefasst. Grenze: Eine Anlage mit weniger
 Verlaufswerten springt beim Füllen des Verlaufs immer noch ein Stück (Reserve ist eine Schätzung).
-Messwerkzeug `tools/ux_belege_laden.py` kennt `UX_NUR_UEBERGANG` und `UX_VARIANTEN`. Test:
+Messwerkzeug `tools/load_ux_evidence.py` kennt `UX_NUR_UEBERGANG` und `UX_VARIANTEN`. Test:
 `browser_tests/test_mobile_loading_shifts.py`, `test_switch_off_visible.py` (nur lokal).
 
 ## 2026-12-08 · Versionsstand 0.32.0 samt nachgeholter Abschnitte 0.30.0 und 0.31.0
@@ -778,7 +807,7 @@ Entscheidung:
   der Servertext folgt (die Seite „Wochenpläne“ sagte sonst nicht, was fehlschlug). Die Raumliste zeigt die
   Notbetrieb-Marke aus `roomStatus()` (dieselbe Quelle wie die Raumkarte, keine zweite Wortwahl). Hat das Konto kein
   Anlegerecht, entfällt der reservierte Knopfplatz, sobald die Liste geantwortet hat (sonst leere Zeile auf dem Handy).
-  Bilder tragen den Kopf „Hier prüfen“ im Bild selbst (`_clip` in `browser_tests/test_raumkarte_norooms.py`).
+  Bilder tragen den Kopf „Hier prüfen“ im Bild selbst (`_clip` in `browser_tests/test_room_card_norooms.py`).
 Grund: Abnahmen f-155c9fca (B9, B11) und f-ee034ed9 (B14 bis B18). Eine Aussage, die erst nach der Antwort
 stimmt, darf vorher nicht stehen.
 
@@ -868,7 +897,7 @@ Entscheidung:
   („wohnzimmer“) und Format („höchstens 64 Zeichen“). Eine Formatprüfung gibt es serverseitig nicht und wird
   nicht erfunden.
 - **U15:** „Glow“ heißt „Leuchten“. Akzentfarben dürfen sich in OKLab nicht näher als 0,075 liegen
-  (Test in `frontend/tests/ux-buendel2.test.ts`); dafür wurden fünf Werte verschoben (siehe Bericht), keine
+  (Test in `frontend/tests/ux-bundle2.test.ts`); dafür wurden fünf Werte verschoben (siehe Bericht), keine
   Farbe hinzugefügt oder entfernt.
 - **U17:** Bezeichnung und Wert in „Sensor“ und „Regelentscheidung“ stehen auf der Grundlinie
   (`items-baseline`), auch wenn die Bezeichnung einen Hilfeknopf trägt.
@@ -951,7 +980,7 @@ Grund: Dreimal „Aus“ neben bedienbaren Knöpfen ließ offen, was gilt (Karte
 
 Entscheidung (Karte C9797F38): Prüfzeile und Legende stehen in den SVGs unter
 `docs/bilder/esp32-panel/`, nicht in einem Wegwerf-Skript beim PNG-Rendern.
-`tests/test_konzept_esp32_bilder.py` prüft das.
+`tests/test_esp32_concept_images.py` prüft das.
 Grund: Beim Neubau der PNGs ging beides verloren (Abnahme R3, Befund 1).
 
 ## 2026-12-05 · Räume-Liste: deckender Fokusrahmen an den Zeilenknöpfen
@@ -1205,7 +1234,7 @@ rund 12 Dateien mit eigenen Lade-/Fehlerblöcken sind nicht umgestellt.
 Entscheidung: Die Menge der schaltbaren Integrationen, die Notbetriebsstufen und die Aktorprofil-Abfrage
 für die PI-Prüfung stehen je einmal in der Domäne (`WIRED_INTEGRATIONS`, `EMERGENCY_STAGES`,
 `zone_actuator_profiles`); `shadow_run._previous_state` heißt `previous_state`. Ein Quelltext-Test
-(`tests/test_regelweg_einmal_definiert.py`) hält es so.
+(`tests/test_control_path_defined_once.py`) hält es so.
 Grund: Die Kopien waren nur wegen der Importrichtung entstanden; ändert sich eine, entscheiden Oberfläche
 und Regelzyklus verschieden (neue Integration oder Notbetriebsstufe fehlt in der Stellprobe).
 
@@ -1283,3 +1312,12 @@ Grund: Das Gateway soll ohne MQTT auskommen können, für jetzt reicht der vorha
 
 Entscheidung: Auch der Meldungsversand geht über `http.open_url`; kein Modul baut dafür einen eigenen Opener.
 Grund: Eine Stelle für die Regel „keine Weiterleitung, `Authorization` bleibt beim Ziel“.
+
+## 2026-12-25 · Dezimalkomma an einer Stelle, Ausgleichswert gerundet (Karte 30AFA9B2)
+
+Entscheidung: Die Oberfläche schreibt das Dezimalkomma nur über `decimalComma` (`frontend/src/lib/rooms/decimal.ts`);
+`toInput` entfällt (`frontend/tests/decimal-comma-one-copy.test.ts`). Der vorgeschlagene Ausgleichswert läuft über
+`number_text.difference_text` und hat damit immer zwei Nachkommastellen.
+Grund: Eine Fassung statt elf Aufrufe; der Mittelwert ist eine Division und stand sonst mit beliebig vielen Stellen da.
+Nachtrag 2026-12-30: `temperatureCommas` (`history/reports.ts`, früher dort `decimalComma`) schreibt nur Temperaturen
+in gespeicherten Sätzen um und heißt anders, damit es `decimalComma` nur einmal gibt.

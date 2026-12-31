@@ -26,6 +26,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Geändert
 
+- **Wörter:** „scharf“, „Trockenlauf“ und „Festtakt“ heißen überall „eingeschaltet“, „nur zur Probe“ und „fester
+  Rhythmus“. In Home Assistant heißt die Entität jetzt „Regelung eingeschaltet“ (die Kennung bleibt).
 - **Konto sperren** beendet jetzt auch alle Sitzungen und entfernt die Passkeys des Kontos dauerhaft. Nach dem
   Entsperren meldet sich die Person mit dem Passwort an und richtet Passkeys neu ein. Sperren und Entsperren geht nur
   bei Konten, die nicht mehr Rechte haben als man selbst.
@@ -46,6 +48,10 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Behoben
 
+- „Betrieb & Freigaben“ zeigt den vorgeschlagenen Ausgleichswert mit deutschem Komma und zwei Nachkommastellen; REST und
+  MCP liefern denselben Text (`suggested_offset_text`). Die Zahlenfelder daneben bleiben unverändert.
+- **Plus/Minus bei gespeicherten 0 °C Frostschutz:** Der Schritt geht vom angezeigten Wert aus (16,0 → 16,5) statt
+  0,5 °C zu speichern.
 - **Neuer Raum auf gespeicherten Übersichten:** Wer die Übersicht gespeichert hatte, sah später angelegte Räume dort
   nicht. Jetzt kommt beim Anlegen eine Raumkachel in den Raum-Abschnitt. Früher angelegte Räume werden nicht
   nachgetragen.
@@ -996,7 +1002,7 @@ Beim Upgrade nichts zu tun: keine Migration, keine neue Einstellung.
   `mcp_port`, `public_url` und `mcp_public_url` sind echte, in der Oberfläche
   beschriftete Felder und nicht mehr nur über `env` zu erreichen. Leere Felder setzen
   nichts; eine ausdrücklich gesetzte Umgebungsvariable gewinnt wie bei den übrigen Feldern.
-  `tools/env_nach_addon.py` überträgt die fünf `THERMOCTL_*`-Variablen aus einer `.env`
+  `tools/env_to_addon.py` überträgt die fünf `THERMOCTL_*`-Variablen aus einer `.env`
   entsprechend in diese Felder.
 
 ---
@@ -1169,7 +1175,7 @@ Beim Upgrade nichts zu tun: keine Migration, keine neue Einstellung, keine neuen
   erklärungsbedürftigen Stellen — Regelparameter der Zone, Regelvorgaben und Betriebsseite —
   führt ein kleines Fragezeichen direkt zum passenden Eintrag.
 - **Eine einzige Quelle:** Die Begriffe stehen in `thermoctl/data/glossar.json`.
-  [docs/glossar.md](docs/glossar.md) wird daraus mit `python -m tools.glossar_erzeugen`
+  [docs/glossar.md](docs/glossar.md) wird daraus mit `python -m tools.generate_glossary`
   erzeugt; ein Test schlägt fehl, wenn beide auseinanderlaufen.
 
 - **Korrigierte Hinweise:** Die Doku zum Notbetrieb (`docs/bedienung.md`) und der Hinweis auf der
@@ -1177,7 +1183,7 @@ Beim Upgrade nichts zu tun: keine Migration, keine neue Einstellung, keine neuen
   Quelltext berichtigt. Die pauschale Aussage über die Häufigkeit der PI-Regelung steht nicht mehr
   in Oberfläche, README und API-Docs; die Zahlentabelle ist als Modellrechnung gekennzeichnet.
 - **Öffentliche Seite** (`site/`, erzeugt aus `thermoctl/data/glossar.json` und den Demo-Screenshots
-  mit `python -m tools.landingpage_erzeugen`) und der Workflow `.github/workflows/pages.yml` für
+  mit `python -m tools.generate_landingpage`) und der Workflow `.github/workflows/pages.yml` für
   GitHub Pages. Für den laufenden Betrieb der Anwendung ohne Bedeutung.
 
 ### Beim Upgrade zu wissen
@@ -2231,11 +2237,11 @@ Regelzyklus. Der Test ist auf dem alten Stand nachweislich rot.
 - Das **Kiosk-Dashboard** trägt jetzt ebenfalls den AGPL-§13-Quelltextverweis — knapp
   in der Kopfzeile statt als Fußzeile, und in einem neuen Tab, damit ein Antippen das
   Wandtablett nicht von der Anzeige wegführt.
-- Neues Werkzeug `tools/env_nach_addon.py`: liest eine bestehende `.env` und erzeugt
+- Neues Werkzeug `tools/env_to_addon.py`: liest eine bestehende `.env` und erzeugt
   daraus die YAML-Konfiguration für das Home-Assistant-Add-on — für den Umstieg von
   `docker compose` auf das Add-on, ohne jede Einstellung von Hand zu übertragen. Siehe
   [docs/self-hosting.md](docs/self-hosting.md#6b-umstieg-von-docker-compose-auf-das-home-assistant-add-on).
-- `env_nach_addon.py`: neuer Schalter `--ohne-datenbank`, der alle `database_*`-Felder
+- `env_to_addon.py`: neuer Schalter `--ohne-datenbank`, der alle `database_*`-Felder
   aus der Ausgabe weglässt — für den Fall, dass im Add-on bereits eine Datenbank
   eingetragen ist (typischerweise MariaDB) und die `.env` unangetastet bleiben soll.
   Ohne den Schalter gewinnt eine auskommentierte

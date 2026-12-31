@@ -3,7 +3,8 @@
 // Begründungen entscheidet der Server. Hier steht nur, wie Antworten angezeigt und wie
 // Eingaben zu einer Anfrage zusammengesetzt werden. Zahlen bleiben Zeichenketten.
 
-import { compareDecimal } from '../rooms/decimal';
+import { formatDuration } from './duration';
+import { compareDecimal, decimalComma } from '../rooms/decimal';
 import { roleLabel, roleOf } from '../cluster-role';
 import { formatInstant, toFailure, type Failure } from '../rooms/logic';
 import type {
@@ -19,7 +20,6 @@ export const SENDING_LATCH_NOTE = `Ob Befehle an die Geräte gehen, wird beim St
 // -- Zahlen als Text ---------------------------------------------------------------------------
 
 /** Anzeige im Eingabefeld: Dezimalkomma. Keine Rundung, nur das Zeichen wird getauscht. */
-export const toInput = (value: string): string => value.replace('.', ',');
 
 /** Eingabe zum Server: Komma wird Punkt, Leerraum fällt weg. Der Server prüft den Inhalt. */
 export const fromInput = (text: string): string => text.trim().replace(',', '.');
@@ -145,11 +145,11 @@ export function draftFromParameters(p: RoomParameters): ParametersDraft {
   const control = {} as Record<ControlFieldName, string>;
   for (const name of CONTROL_FIELDS) {
     const own = p.control[name]?.own ?? null;
-    control[name] = own === null ? '' : toInput(own);
+    control[name] = own === null ? '' : decimalComma(own);
   }
   return {
     control,
-    solar_gain_factor: toInput(p.solar_gain_factor),
+    solar_gain_factor: decimalComma(p.solar_gain_factor),
     valve: {
       enabled: p.valve_protection.enabled,
       interval_days: String(p.valve_protection.interval_days),
@@ -158,15 +158,15 @@ export function draftFromParameters(p: RoomParameters): ParametersDraft {
     pi: {
       enabled: p.pi.enabled,
       confirm: false,
-      gain_per_k: toInput(p.pi.gain_per_k),
+      gain_per_k: decimalComma(p.pi.gain_per_k),
       integral_time_minutes: String(p.pi.integral_time_minutes),
       min_on_seconds: String(p.pi.min_on_seconds),
       min_off_seconds: String(p.pi.min_off_seconds),
-      surplus_decay_factor: toInput(p.pi.surplus_decay_factor),
-      integral_separation_k: toInput(p.pi.integral_separation_k),
+      surplus_decay_factor: decimalComma(p.pi.surplus_decay_factor),
+      integral_separation_k: decimalComma(p.pi.integral_separation_k),
       feedforward_enabled: p.pi.feedforward_enabled,
       pulse_guard_enabled: p.pi.pulse_guard_enabled,
-      feedforward_gain: toInput(p.pi.feedforward_gain),
+      feedforward_gain: decimalComma(p.pi.feedforward_gain),
       feedforward_smoothing_hours: String(p.pi.feedforward_smoothing_hours),
     },
     window_temp_drop: p.window_temp_drop_detection_enabled,
@@ -175,9 +175,9 @@ export function draftFromParameters(p: RoomParameters): ParametersDraft {
       enabled: p.sensor_failure.own_enabled,
       profile_id: p.sensor_failure.own_profile_id === null ? '' : String(p.sensor_failure.own_profile_id),
       emergency_setpoint_c:
-        p.sensor_failure.own_emergency_setpoint_c === null ? '' : toInput(p.sensor_failure.own_emergency_setpoint_c),
+        p.sensor_failure.own_emergency_setpoint_c === null ? '' : decimalComma(p.sensor_failure.own_emergency_setpoint_c),
     },
-    backup_offsets: Object.fromEntries((p.backup_offsets ?? []).map((o) => [o.assignment_id, toInput(o.offset_k)])),
+    backup_offsets: Object.fromEntries((p.backup_offsets ?? []).map((o) => [o.assignment_id, decimalComma(o.offset_k)])),
   };
 }
 
@@ -257,7 +257,7 @@ export function buildParametersPatch(p: RoomParameters, d: ParametersDraft): Par
   }
   if (p.backup_offsets !== null) {
     const changed = p.backup_offsets.flatMap((o): { assignment_id: number; offset_k: string | null }[] => {
-      const text = (d.backup_offsets[o.assignment_id] ?? toInput(o.offset_k)).trim();
+      const text = (d.backup_offsets[o.assignment_id] ?? decimalComma(o.offset_k)).trim();
       if (text === '') return [{ assignment_id: o.assignment_id, offset_k: null }];
       return sameNumber(text, o.offset_k) ? [] : [{ assignment_id: o.assignment_id, offset_k: fromInput(text) }];
     });
@@ -366,7 +366,7 @@ export function windowHeatingDelayWarning(draft: Record<string, string>): string
 }
 
 export function draftFromFields(fields: readonly NumberField[]): Record<string, string> {
-  return Object.fromEntries(fields.map((f) => [f.name, toInput(f.value)]));
+  return Object.fromEntries(fields.map((f) => [f.name, decimalComma(f.value)]));
 }
 
 export function dirtyFields(fields: readonly NumberField[], draft: Record<string, string>): string[] {
@@ -399,11 +399,11 @@ export function sensorFailureDraft(s: Settings, nextKey: () => number): SensorFa
     fixed_off_seconds: String(sf.fixed_off_seconds),
     recovery_seconds: String(sf.recovery_seconds),
     recovery_samples: String(sf.recovery_samples),
-    warm_restart_hysteresis_k: toInput(sf.warm_restart_hysteresis_k),
-    emergency_setpoint_c: toInput(sf.emergency_setpoint_c),
+    warm_restart_hysteresis_k: decimalComma(sf.warm_restart_hysteresis_k),
+    emergency_setpoint_c: decimalComma(sf.emergency_setpoint_c),
     curve: sf.curve_points.map((p) => ({
       key: nextKey(),
-      outdoor_c: toInput(p.outdoor_c),
+      outdoor_c: decimalComma(p.outdoor_c),
       on_seconds: String(p.on_seconds),
       off_seconds: String(p.off_seconds),
     })),
@@ -590,7 +590,7 @@ export function shareAsPercent(value: string | null): string {
   if (value === null) return '—';
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
-  return `${(number * 100).toFixed(1).replace('.', ',')} %`;
+  return `${decimalComma((number * 100).toFixed(1))} %`;
 }
 
 /** Lesbarer Reglername; ein unbekannter Code bleibt roh sichtbar. */
@@ -734,7 +734,7 @@ export function switchingTable(model: PiSwitchingModel): SwitchingTableRow[] {
 
 /** „rund 0,53 solcher Relaislebensdauern im Jahr“, mit dem vom Server gelieferten Verhältnis. */
 export function wearRatioSentence(model: PiSwitchingModel): string {
-  return `Mit der in den Regelvorgaben hinterlegten, austauschbaren Annahme von derzeit ${formatCount(model.assumed_lifetime_operations)} elektrischen Betätigungen eines vergleichbaren 16-A-Leistungsrelais (keine Meross-Herstellerangabe – öffentliche Daten dazu fehlen) entspricht der ungünstigste Fall rund ${toInput(model.worst_case_ratio)} solcher Relaislebensdauern im Jahr.`;
+  return `Mit der in den Regelvorgaben hinterlegten, austauschbaren Annahme von derzeit ${formatCount(model.assumed_lifetime_operations)} elektrischen Betätigungen eines vergleichbaren 16-A-Leistungsrelais (keine Meross-Herstellerangabe – öffentliche Daten dazu fehlen) entspricht der ungünstigste Fall rund ${decimalComma(model.worst_case_ratio)} solcher Relaislebensdauern im Jahr.`;
 }
 
 // -- Notbetrieb: Aktortabelle ----------------------------------------------------------------------
@@ -746,7 +746,7 @@ export interface ActuatorCycle {
   source: string | null;
   /** Ende der Takt-Phase in der Anlagenzeit, `null` ohne Frist. */
   deadline: string | null;
-  /** „120 s an / 480 s aus“, `null`, wenn der Takt nicht vollständig bekannt ist. */
+  /** „2 Minuten an / 8 Minuten aus“, `null`, wenn der Takt nicht vollständig bekannt ist. */
   cycle: string | null;
 }
 
@@ -756,11 +756,11 @@ export function actuatorCycle(a: EmergencyActuator, timezone: string): ActuatorC
     phase: a.phase === null ? null : a.phase === 'ein' ? 'Ein' : 'Aus',
     source: a.cycle_source === null ? null : a.cycle_source === 'kennlinie' ? 'Kennlinie' : 'Fester Rhythmus',
     deadline: a.phase_deadline_at === null ? null : formatInstant(a.phase_deadline_at, timezone),
-    cycle: a.on_seconds !== null && a.off_seconds !== null ? `${a.on_seconds} s an / ${a.off_seconds} s aus` : null,
+    cycle: a.on_seconds !== null && a.off_seconds !== null ? `${formatDuration(String(a.on_seconds))} an / ${formatDuration(String(a.off_seconds))} aus` : null,
   };
 }
 
-/** Sensor-Timeout eines Raums („90 s“); wie die Alt-Ansicht nur, wenn der Server einen Wert liefert (nicht 0). */
+/** Sensor-Timeout eines Raums („90 Sekunden“); wie die Alt-Ansicht nur, wenn der Server einen Wert liefert (nicht 0). */
 export function sensorTimeoutText(seconds: number | null): string | null {
-  return seconds ? `${seconds} s` : null;
+  return seconds ? formatDuration(String(seconds)) : null;
 }

@@ -7,7 +7,7 @@ Voraussetzung: das gelieferte CM5-Muster aus Spike BAC55EB3 läuft mit dem Abbil
 ## Was geprüft wird
 
 Ob die eMMC `fsync` ehrlich beantwortet. Der SIGKILL-Test in der Testsuite
-(`tests/test_sqlite_stromausfall.py`) deckt nur SQLites Wiederherstellung nach einem abgebrochenen Prozess ab; ein
+(`tests/test_sqlite_power_failure.py`) deckt nur SQLites Wiederherstellung nach einem abgebrochenen Prozess ab; ein
 echter Stromzug zeigt, ob eine bestätigte Transaktion auch auf dem Speicher ankam.
 
 **Bestanden:** mindestens 50 Runden, keine davon mit Befund. Befund heißt: `integrity_check` nicht `ok`, `synchronous`
@@ -17,8 +17,8 @@ eMMC-Modul, nicht die Datenbank (Konzept, Risiko R9).
 
 ## Werkzeug
 
-`tools/stromunterbrechung_pruefung.py` (Befehle `schreiben`, `pruefen`, `bericht`; Test
-`tests/test_stromunterbrechung_pruefung.py`). Es benutzt `create_engine_from_settings`, also das
+`tools/power_cut_check.py` (Befehle `schreiben`, `pruefen`, `bericht`; Test
+`tests/test_power_cut_check.py`). Es benutzt `create_engine_from_settings`, also das
 festgeschriebene Profil (`SQLITE_PROFILE`), und liest `synchronous` und `journal_mode` von der echten Verbindung
 zurück. Nach jedem Commit schreibt der Schreiber die Stapelnummer in `<datenbank>.stromprobe-ledger` und zwingt
 sie mit `fsync` auf den Speicher: Was dort steht, war für SQLite bestätigt und muss nach dem Stromzug da sein. Ein
@@ -31,10 +31,10 @@ Aufrufe ohne Stromzug ergeben also kein „bestanden“.
 ## Ablauf
 
 1. **Vorbereiten.** Werkzeug in den laufenden Container kopieren
-   (`docker cp tools/stromunterbrechung_pruefung.py <container>:/data/`). Eine **eigene** Datenbankdatei auf dem
+   (`docker cp tools/power_cut_check.py <container>:/data/`). Eine **eigene** Datenbankdatei auf dem
    Datenträger der Anlage verwenden (`/data/stromprobe.sqlite`), nicht `thermoctl.sqlite`. Die Anlage selbst nicht
    anrühren: Das Muster darf für diesen Test an keiner laufenden Anlage hängen.
-2. **Schreiblast starten:** `python /data/stromunterbrechung_pruefung.py schreiben --datenbank /data/stromprobe.sqlite`.
+2. **Schreiblast starten:** `python /data/power_cut_check.py schreiben --datenbank /data/stromprobe.sqlite`.
    Die Ausgabe (eine Stapelnummer je Commit) **am Host mitschreiben**, nicht auf dem Gerät, etwa
    `docker exec … schreiben … | tee stapel.log` oder über `ssh`/serielle Konsole. Sie ist der Zeuge außerhalb des Prüflings.
    Läuft die Last, die Last kurz halten (1 bis 3 Minuten je Runde): Die Tabelle wächst um etwa 15 KB je Commit, jede
@@ -43,7 +43,7 @@ Aufrufe ohne Stromzug ergeben also kein „bestanden“.
    unmittelbar nach einem Checkpoint: ein Commit schreibt etwa 8 WAL-Seiten, die Grenze `wal_autocheckpoint=1000`
    ist also nach rund 125 Commits erreicht).
 4. **Wieder einstecken, Gerät starten lassen, dann einmal:**
-   `python /data/stromunterbrechung_pruefung.py pruefen --datenbank /data/stromprobe.sqlite --extern-hoechster-stapel <N>`
+   `python /data/power_cut_check.py pruefen --datenbank /data/stromprobe.sqlite --extern-hoechster-stapel <N>`
    mit der höchsten Nummer aus dem Host-Mitschnitt für `<N>`. Ausgang 0 heißt ohne Befund und gültig, 1 Befund, 2
    keine neuen Stapel. Die Ausgabe (JSON) ebenfalls am Host sichern. Danach weiter bei 2 (der Schreiber setzt hinter dem höchsten Stapel fort).
 5. **Nach 50 Runden:** `... bericht --datenbank ...`. Das Messprotokoll (`.jsonl`) zur Karte legen.

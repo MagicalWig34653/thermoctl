@@ -151,7 +151,7 @@ ACTOR_SOURCES = [
 ]
 COMMAND_OUTCOMES = [
     ("executed", "Ausgeführt"),
-    ("suppressed", "Unterdrückt (Trockenlauf)"),
+    ("suppressed", "Unterdrückt (nur zur Probe)"),
     ("failed", "Gescheitert"),
     # Notbetrieb (plan Auftrag 7b item 4): an assignment this version has no
     # confirmed device contract for (no writable operating_mode/Notsollwert
@@ -162,9 +162,9 @@ COMMAND_OUTCOMES = [
 ]
 # "kiosk" is deliberately NOT listed here, even though it is a fully real actor
 # source from here on (see the migration `d07073d9abdf`). The very first migration,
-# `3685e30419a4_nachschlagetabellen.py`, imports this constant *live* instead of
+# `3685e30419a4_lookup_tables.py`, imports this constant *live* instead of
 # embedding a frozen literal list the way every migration after it does (see the
-# comment in `8b2d6e8a7f10_schema_schattenbetrieb.py` for why that discipline
+# comment in `8b2d6e8a7f10_shadow_mode_schema.py` for why that discipline
 # exists) -- so growing `ACTOR_SOURCES` here would make that decade-old migration
 # insert "kiosk" too, colliding with the dedicated migration that is supposed to be
 # the only place that row comes from. Tests that need it call
@@ -197,7 +197,7 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # A dedicated permission instead of `setting.manage`: arming is the only setting
     # whose flip immediately moves a valve. Whoever is allowed to maintain time zone and
     # retention period should not incidentally be able to arm the heating with it.
-    ("control.arm", "Die Regelung scharf schalten", False),
+    ("control.arm", "Die Regelung einschalten", False),
     # Not `setting.manage`: a vacation acts as an override over every zone at once
     # (see `domain.schedule`), which is closer to `override.create` in kind than to a
     # global default -- but `override.create` is zone-scoped and a vacation is not,
@@ -211,7 +211,7 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     #
     # **Angehängt, nicht einsortiert.** Ein neues Recht gehört ans Ende dieser Liste,
     # auch wenn es thematisch woandershin passte: die Seed-Migration
-    # `3685e30419a4_nachschlagetabellen` spielte den Stand von damals einmal über
+    # `3685e30419a4_lookup_tables` spielte den Stand von damals einmal über
     # einen *positionellen* Schnitt in genau diese Liste ein. Ein in der Mitte
     # eingefügtes Recht schob das letzte aus dem Schnitt heraus, und die frisch
     # eingerichtete Anlage bekam es nie -- genau so ist `audit.read` in der
@@ -224,7 +224,7 @@ PERMISSIONS: list[tuple[str, str, bool]] = [
     # eines Sprachmodells) soll die Regelung anhalten dürfen, ohne sie scharf schalten
     # zu können; `force_dry_run` im MCP-Server prüft deshalb dieses Recht und nicht
     # `control.arm`. Angehängt, nicht einsortiert (siehe oben).
-    ("control.disarm", "Die Regelung in den Trockenlauf zurücknehmen", False),
+    ("control.disarm", "Die Regelung wieder nur zur Probe laufen lassen", False),
     # Das einzige Recht, das der Fernüberwachungs-Agent braucht: `GET /api/v1/health`
     # liest Betriebszustand, nie Temperaturen, Sollwerte oder Zeitpläne.
     ("health.read", "Betriebszustand für die Fernüberwachung lesen", False),

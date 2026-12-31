@@ -32,12 +32,12 @@ from thermoctl.integrations.mqtt.publication import (
 
 
 def _zone_name() -> str:
-    data = json.loads(Path("tests/daten/anlage-beispiele.json").read_text())
+    data = json.loads(Path("tests/sample_data/installation-examples.json").read_text())
     return next(name for name in data["geraete"] if name == "Über Küche")
 
 
 def _another_zone_name() -> str:
-    data = json.loads(Path("tests/daten/anlage-beispiele.json").read_text())
+    data = json.loads(Path("tests/sample_data/installation-examples.json").read_text())
     return next(name for name in data["geraete"] if name != _zone_name())
 
 

@@ -6,16 +6,19 @@ Everyday words instead of system names, values with a unit and a switch, one way
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Locator, Page, expect
 from sqlalchemy import select
 
 from browser_tests.live_server import LiveServer
+from thermoctl.db.models.identity import User
 from thermoctl.db.models.operations import Setting
 from thermoctl.db.models.zone import Zone
+from thermoctl.domain.kiosk import issue_kiosk_token
 from tools.screenshot_seed import seed_demo
 from tools.screenshots import _login
 
@@ -103,6 +106,146 @@ def test_capture_proposals(
             expect(page.get_by_role("dialog").locator("form")).to_be_visible()
         page.wait_for_timeout(600)
         page.screenshot(path=out / f"{name}-{size}-{scheme}.png", full_page=not button)
+    context.close()
+
+
+def _viewport_shot(page: Page, name: str, scheme: str) -> None:
+    """One phone screen for acceptance; the assertions around it run with or without pictures."""
+    out = os.environ.get("HIG_SHOTS")
+    if out:
+        Path(out).mkdir(parents=True, exist_ok=True)
+        page.wait_for_timeout(600)
+        page.screenshot(path=Path(out) / f"accept-{name}-{scheme}.png")
+
+
+def _bring_up(page: Page, target: Locator) -> None:
+    """Scrolls so that `target` starts just below the sticky header."""
+    target.evaluate("e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 90)")
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_acceptance_apple_home_off(
+    browser: Browser, live_server: LiveServer, demo: dict, scheme: str
+) -> None:
+    context, page = _open(browser, live_server, scheme=scheme)
+    _go(page, "/app/system/verbindungen")
+    section = page.get_by_test_id("matter")
+    expect(section.get_by_text("Zur Anleitung")).to_be_visible()
+    expect(section.get_by_test_id("matter-guide")).to_have_count(0)
+    expect(section.get_by_role("button", name="Status neu laden")).to_have_count(0)
+    expect(page.locator("main").get_by_text("unscharf", exact=False)).to_have_count(0)
+    expect(page.locator("main").get_by_text("Trockenlauf", exact=False)).to_have_count(0)
+    _bring_up(page, section)
+    _viewport_shot(page, "apple-home-off", scheme)
+    context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_acceptance_emergency_room(
+    browser: Browser, live_server: LiveServer, demo: dict, scheme: str
+) -> None:
+    context, page = _open(browser, live_server, scheme=scheme)
+    _go(page, "/app/system/betrieb")
+    room = page.locator("[data-testid^=emergency-]").filter(has_text="Takt-Phase").first
+    expect(room).to_contain_text("Minuten an")
+    decisions = page.get_by_test_id("decisions")
+    expect(decisions).not_to_contain_text(re.compile(r"\d s (an|aus)\b|\d s\b|Trockenlauf"))
+    expect(decisions).not_to_contain_text(re.compile(r"\d\.\d+ K"))
+    _bring_up(page, room)
+    _viewport_shot(page, "emergency-room", scheme)
+    context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_acceptance_help_entry(
+    browser: Browser, live_server: LiveServer, demo: dict, scheme: str
+) -> None:
+    context, page = _open(browser, live_server, scheme=scheme)
+    _go(page, "/app/hilfe")
+    page.locator("#glossary-search").fill("Rhythmus")
+    main = page.locator("main")
+    expect(main.get_by_role("heading", name="Fester Rhythmus")).to_be_visible()
+    expect(main.get_by_text("Festtakt", exact=False)).to_have_count(0)
+    expect(main).not_to_contain_text(re.compile("Sekunden Ein"))
+    _bring_up(page, main.get_by_role("heading", name="Fester Rhythmus"))
+    _viewport_shot(page, "help-entry", scheme)
+    context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_acceptance_tablet_error_has_no_number(
+    browser: Browser, live_server: LiveServer, demo: dict, scheme: str
+) -> None:
+    with live_server.session() as session:
+        admin = session.scalar(select(User).where(User.username == live_server.admin_username))
+        assert admin is not None
+        _token, plaintext = issue_kiosk_token(
+            session,
+            admin,
+            f"Abnahme-{scheme}",
+            [demo["zone_bad"]],
+            control_allowed=True,
+            expires_at=None,
+        )
+        session.commit()
+    width, height = SIZES["phone"]
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": width, "height": height},
+        color_scheme=scheme,
+    )
+    page = context.new_page()
+    page.goto(f"/kiosk/{plaintext}")
+    page.goto("/app/kiosk?ansicht=tafel")
+    warmer = page.get_by_role("button", name=re.compile("um 0,5 Grad anheben"))
+    expect(warmer).to_be_visible()
+    page.route(
+        "**/kiosk-api/**",
+        lambda route: (
+            route.continue_()
+            if route.request.method == "GET"
+            else route.fulfill(status=500, content_type="application/json", body="{}")
+        ),
+    )
+    warmer.click()
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("hat nicht geklappt")
+    expect(alert).not_to_contain_text("500")
+    alert.evaluate("e => e.scrollIntoView({block: 'center'})")
+    _viewport_shot(page, "tablet-error", scheme)
+    context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_acceptance_new_time_dialog(
+    browser: Browser, live_server: LiveServer, demo: dict, scheme: str
+) -> None:
+    context, page = _open(browser, live_server, scheme=scheme)
+    _go(page, f"/app/zeit/wochenplaene?zone={demo['zone_bad']}")
+    page.get_by_role("button", name="Neue Zeit anlegen").click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    _viewport_shot(page, "new-time", scheme)
+    context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_acceptance_setup(browser: Browser, live_server: LiveServer, scheme: str) -> None:
+    width, height = SIZES["phone"]
+    context = browser.new_context(
+        base_url=live_server.base_url,
+        viewport={"width": width, "height": height},
+        locale="de-DE",
+        color_scheme=scheme,
+    )
+    page = context.new_page()
+    # The test server is already set up; only the "is it open" answer is replaced.
+    page.route("**/ui-api/setup", lambda route: route.fulfill(json={"open": True}))
+    page.goto("/app/setup")
+    expect(page.get_by_role("button", name="Einrichtung abschließen")).to_be_visible()
+    _viewport_shot(page, "setup", scheme)
+    if os.environ.get("HIG_SHOTS"):
+        out = Path(os.environ["HIG_SHOTS"]) / f"accept-setup-full-{scheme}.png"
+        page.screenshot(path=out, full_page=True)
     context.close()
 
 

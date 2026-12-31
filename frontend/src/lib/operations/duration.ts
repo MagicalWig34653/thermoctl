@@ -1,5 +1,7 @@
 // Durations are stored and sent in seconds; people read and type them in a unit of their choice.
 
+import { decimalComma } from '../rooms/decimal';
+
 export type DurationUnit = 'seconds' | 'minutes' | 'hours' | 'days';
 
 export const DURATION_UNITS: readonly { unit: DurationUnit; factor: number; one: string; many: string }[] = [
@@ -14,7 +16,7 @@ const numberOf = (text: string): number | null => {
   const clean = text.trim().replace(',', '.');
   return /^-?(\d+(\.\d*)?|\.\d+)$/.test(clean) ? Number(clean) : null;
 };
-const written = (value: number) => String(Math.round(value * 1e6) / 1e6).replace('.', ',');
+const written = (value: number) => decimalComma(String(Math.round(value * 1e6) / 1e6));
 
 /** The largest unit the duration divides into without a remainder. */
 export function bestUnit(seconds: string): DurationUnit {

@@ -3,6 +3,7 @@
     "description": "Lists the zones visible to the authenticated token.",
     "inputSchema": {
       "properties": {},
+      "title": "mcp_list_zonesArguments",
       "type": "object"
     },
     "name": "list_zones",
@@ -13,12 +14,14 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "title": "Result",
           "type": "array"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_list_zonesOutput",
       "type": "object"
     }
   },
@@ -27,17 +30,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_zone_stateArguments",
       "type": "object"
     },
     "name": "zone_state",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_zone_stateDictOutput",
       "type": "object"
     }
   },
@@ -46,17 +52,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_explain_setpointArguments",
       "type": "object"
     },
     "name": "explain_setpoint",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_explain_setpointDictOutput",
       "type": "object"
     }
   },
@@ -65,12 +74,14 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_read_scheduleArguments",
       "type": "object"
     },
     "name": "read_schedule",
@@ -81,12 +92,14 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "title": "Result",
           "type": "array"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_read_scheduleOutput",
       "type": "object"
     }
   },
@@ -95,12 +108,14 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_read_setpointsArguments",
       "type": "object"
     },
     "name": "read_setpoints",
@@ -111,12 +126,14 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "title": "Result",
           "type": "array"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_read_setpointsOutput",
       "type": "object"
     }
   },
@@ -124,6 +141,7 @@
     "description": "Lists devices with integrations, capabilities, and signs of life.",
     "inputSchema": {
       "properties": {},
+      "title": "mcp_list_devicesArguments",
       "type": "object"
     },
     "name": "list_devices",
@@ -134,12 +152,14 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "title": "Result",
           "type": "array"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_list_devicesOutput",
       "type": "object"
     }
   },
@@ -149,15 +169,18 @@
       "properties": {
         "count": {
           "default": 10,
+          "title": "Count",
           "type": "integer"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_shadow_decisionsArguments",
       "type": "object"
     },
     "name": "shadow_decisions",
@@ -168,12 +191,14 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "title": "Result",
           "type": "array"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_shadow_decisionsOutput",
       "type": "object"
     }
   },
@@ -191,10 +216,12 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "From At"
         },
         "limit": {
           "default": 100,
+          "title": "Limit",
           "type": "integer"
         },
         "outcome": {
@@ -206,7 +233,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Outcome"
         },
         "to_at": {
           "anyOf": [
@@ -218,7 +246,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "To At"
         },
         "zone": {
           "anyOf": [
@@ -229,9 +258,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Zone"
         }
       },
+      "title": "mcp_device_commandsArguments",
       "type": "object"
     },
     "name": "device_commands",
@@ -242,12 +273,14 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "title": "Result",
           "type": "array"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_device_commandsOutput",
       "type": "object"
     }
   },
@@ -264,7 +297,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Change Type"
         },
         "from_at": {
           "anyOf": [
@@ -276,14 +310,17 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "From At"
         },
         "include_reverted": {
           "default": true,
+          "title": "Include Reverted",
           "type": "boolean"
         },
         "limit": {
           "default": 100,
+          "title": "Limit",
           "type": "integer"
         },
         "source": {
@@ -295,7 +332,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Source"
         },
         "to_at": {
           "anyOf": [
@@ -307,7 +345,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "To At"
         },
         "zone": {
           "anyOf": [
@@ -318,9 +357,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Zone"
         }
       },
+      "title": "mcp_list_changesArguments",
       "type": "object"
     },
     "name": "list_changes",
@@ -331,12 +372,14 @@
             "additionalProperties": true,
             "type": "object"
           },
+          "title": "Result",
           "type": "array"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_list_changesOutput",
       "type": "object"
     }
   },
@@ -345,21 +388,25 @@
     "inputSchema": {
       "properties": {
         "change_id": {
+          "title": "Change Id",
           "type": "integer"
         },
         "force": {
           "default": false,
+          "title": "Force",
           "type": "boolean"
         }
       },
       "required": [
         "change_id"
       ],
+      "title": "mcp_revert_changeArguments",
       "type": "object"
     },
     "name": "revert_change",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_revert_changeDictOutput",
       "type": "object"
     }
   },
@@ -377,18 +424,22 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "From At"
         },
         "hours": {
           "default": 24,
+          "title": "Hours",
           "type": "integer"
         },
         "log_limit": {
           "default": 100,
+          "title": "Log Limit",
           "type": "integer"
         },
         "max_points": {
           "default": 300,
+          "title": "Max Points",
           "type": "integer"
         },
         "to_at": {
@@ -401,20 +452,24 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "To At"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_temperature_historyArguments",
       "type": "object"
     },
     "name": "temperature_history",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_temperature_historyDictOutput",
       "type": "object"
     }
   },
@@ -423,17 +478,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_read_emergency_stateArguments",
       "type": "object"
     },
     "name": "read_emergency_state",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_read_emergency_stateDictOutput",
       "type": "object"
     }
   },
@@ -451,7 +509,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Ends At"
         },
         "temperature_c": {
           "anyOf": [
@@ -461,9 +520,11 @@
             {
               "type": "string"
             }
-          ]
+          ],
+          "title": "Temperature C"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
@@ -471,11 +532,13 @@
         "zone_id",
         "temperature_c"
       ],
+      "title": "mcp_overrideArguments",
       "type": "object"
     },
     "name": "override",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_overrideDictOutput",
       "type": "object"
     }
   },
@@ -484,17 +547,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_cancel_overrideArguments",
       "type": "object"
     },
     "name": "cancel_override",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_cancel_overrideDictOutput",
       "type": "object"
     }
   },
@@ -503,17 +569,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_boostArguments",
       "type": "object"
     },
     "name": "boost",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_boostDictOutput",
       "type": "object"
     }
   },
@@ -521,6 +590,7 @@
     "description": "Reads the plant-wide vacation currently running or still upcoming, if any.",
     "inputSchema": {
       "properties": {},
+      "title": "mcp_read_vacationArguments",
       "type": "object"
     },
     "name": "read_vacation",
@@ -535,12 +605,14 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Result"
         }
       },
       "required": [
         "result"
       ],
+      "title": "mcp_read_vacationOutput",
       "type": "object"
     }
   },
@@ -550,6 +622,7 @@
       "properties": {
         "end_date": {
           "format": "date",
+          "title": "End Date",
           "type": "string"
         },
         "setback_temperature_c": {
@@ -560,10 +633,12 @@
             {
               "type": "string"
             }
-          ]
+          ],
+          "title": "Setback Temperature C"
         },
         "start_date": {
           "format": "date",
+          "title": "Start Date",
           "type": "string"
         }
       },
@@ -572,11 +647,13 @@
         "end_date",
         "setback_temperature_c"
       ],
+      "title": "mcp_vacationArguments",
       "type": "object"
     },
     "name": "vacation",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_vacationDictOutput",
       "type": "object"
     }
   },
@@ -584,11 +661,13 @@
     "description": "Ends the running or planned plant-wide vacation early.",
     "inputSchema": {
       "properties": {},
+      "title": "mcp_cancel_vacationArguments",
       "type": "object"
     },
     "name": "cancel_vacation",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_cancel_vacationDictOutput",
       "type": "object"
     }
   },
@@ -597,17 +676,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_read_control_parametersArguments",
       "type": "object"
     },
     "name": "read_control_parameters",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_read_control_parametersDictOutput",
       "type": "object"
     }
   },
@@ -616,6 +698,7 @@
     "inputSchema": {
       "properties": {
         "name": {
+          "title": "Name",
           "type": "string"
         },
         "value": {
@@ -626,9 +709,11 @@
             {
               "type": "string"
             }
-          ]
+          ],
+          "title": "Value"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
@@ -637,11 +722,13 @@
         "name",
         "value"
       ],
+      "title": "mcp_set_control_parametersArguments",
       "type": "object"
     },
     "name": "set_control_parameters",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_set_control_parametersDictOutput",
       "type": "object"
     }
   },
@@ -650,17 +737,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_read_pi_stateArguments",
       "type": "object"
     },
     "name": "read_pi_state",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_read_pi_stateDictOutput",
       "type": "object"
     }
   },
@@ -669,17 +759,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_reset_pi_integralArguments",
       "type": "object"
     },
     "name": "reset_pi_integral",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_reset_pi_integralDictOutput",
       "type": "object"
     }
   },
@@ -695,9 +788,11 @@
             {
               "type": "string"
             }
-          ]
+          ],
+          "title": "Value"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
@@ -705,11 +800,13 @@
         "zone_id",
         "value"
       ],
+      "title": "mcp_set_pi_integralArguments",
       "type": "object"
     },
     "name": "set_pi_integral",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_set_pi_integralDictOutput",
       "type": "object"
     }
   },
@@ -718,9 +815,11 @@
     "inputSchema": {
       "properties": {
         "enabled": {
+          "title": "Enabled",
           "type": "boolean"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
@@ -728,11 +827,13 @@
         "zone_id",
         "enabled"
       ],
+      "title": "mcp_set_fault_notificationsArguments",
       "type": "object"
     },
     "name": "set_fault_notifications",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_set_fault_notificationsDictOutput",
       "type": "object"
     }
   },
@@ -740,11 +841,13 @@
     "description": "Reads the persisted latch, MQTT-latch observability, and global defaults.",
     "inputSchema": {
       "properties": {},
+      "title": "mcp_read_controlArguments",
       "type": "object"
     },
     "name": "read_control",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_read_controlDictOutput",
       "type": "object"
     }
   },
@@ -754,14 +857,17 @@
       "properties": {
         "reason": {
           "default": "",
+          "title": "Reason",
           "type": "string"
         }
       },
+      "title": "mcp_force_dry_runArguments",
       "type": "object"
     },
     "name": "force_dry_run",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_force_dry_runDictOutput",
       "type": "object"
     }
   },
@@ -769,11 +875,13 @@
     "description": "Reads the plant-wide Notbetrieb profile (Festtakt/Rückkehr/Kennlinie)\nand the plant-wide emergency setpoint.",
     "inputSchema": {
       "properties": {},
+      "title": "mcp_read_sensor_failure_defaultsArguments",
       "type": "object"
     },
     "name": "read_sensor_failure_defaults",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_read_sensor_failure_defaultsDictOutput",
       "type": "object"
     }
   },
@@ -794,7 +902,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Curve Points"
         },
         "emergency_setpoint_c": {
           "anyOf": [
@@ -804,12 +913,15 @@
             {
               "type": "string"
             }
-          ]
+          ],
+          "title": "Emergency Setpoint C"
         },
         "fixed_off_seconds": {
+          "title": "Fixed Off Seconds",
           "type": "integer"
         },
         "fixed_on_seconds": {
+          "title": "Fixed On Seconds",
           "type": "integer"
         },
         "profile_name": {
@@ -821,12 +933,15 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Profile Name"
         },
         "recovery_samples": {
+          "title": "Recovery Samples",
           "type": "integer"
         },
         "recovery_seconds": {
+          "title": "Recovery Seconds",
           "type": "integer"
         },
         "warm_restart_hysteresis_k": {
@@ -837,7 +952,8 @@
             {
               "type": "string"
             }
-          ]
+          ],
+          "title": "Warm Restart Hysteresis K"
         }
       },
       "required": [
@@ -848,11 +964,13 @@
         "warm_restart_hysteresis_k",
         "emergency_setpoint_c"
       ],
+      "title": "mcp_set_sensor_failure_defaultsArguments",
       "type": "object"
     },
     "name": "set_sensor_failure_defaults",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_set_sensor_failure_defaultsDictOutput",
       "type": "object"
     }
   },
@@ -861,17 +979,20 @@
     "inputSchema": {
       "properties": {
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
       "required": [
         "zone_id"
       ],
+      "title": "mcp_read_sensor_failure_policyArguments",
       "type": "object"
     },
     "name": "read_sensor_failure_policy",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_read_sensor_failure_policyDictOutput",
       "type": "object"
     }
   },
@@ -901,7 +1022,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Backup Offsets"
         },
         "emergency_setpoint_c": {
           "anyOf": [
@@ -915,9 +1037,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Emergency Setpoint C"
         },
         "enabled": {
+          "title": "Enabled",
           "type": "boolean"
         },
         "profile_id": {
@@ -929,9 +1053,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Profile Id"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
@@ -939,11 +1065,13 @@
         "zone_id",
         "enabled"
       ],
+      "title": "mcp_set_sensor_failure_policyArguments",
       "type": "object"
     },
     "name": "set_sensor_failure_policy",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_set_sensor_failure_policyDictOutput",
       "type": "object"
     }
   },
@@ -952,15 +1080,19 @@
     "inputSchema": {
       "properties": {
         "minute": {
+          "title": "Minute",
           "type": "integer"
         },
         "point_id": {
+          "title": "Point Id",
           "type": "integer"
         },
         "weekday": {
+          "title": "Weekday",
           "type": "integer"
         },
         "zone_id": {
+          "title": "Zone Id",
           "type": "integer"
         }
       },
@@ -970,11 +1102,13 @@
         "weekday",
         "minute"
       ],
+      "title": "mcp_move_schedule_pointArguments",
       "type": "object"
     },
     "name": "move_schedule_point",
     "outputSchema": {
       "additionalProperties": true,
+      "title": "mcp_move_schedule_pointDictOutput",
       "type": "object"
     }
   },

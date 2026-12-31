@@ -1,5 +1,5 @@
 /*
- * Suchfeld der Glossarseite -- Quelle: tools/landingpage/glossar.js (nach site/ kopiert).
+ * Suchfeld der Glossarseite -- Quelle: tools/landingpage/glossary.js (nach site/ kopiert).
  *
  * Filtert nur im Browser: blendet nicht passende Einträge aus und sendet nichts. Das
  * Suchfeld ist im HTML `hidden` und wird erst hier eingeblendet; ohne Skript würde es

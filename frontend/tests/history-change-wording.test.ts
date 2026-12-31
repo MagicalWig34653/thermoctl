@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { changeTypeLabel, decimalComma, fieldLabel, fieldValue } from '../src/lib/history/reports.ts';
+import { changeTypeLabel, temperatureCommas, fieldLabel, fieldValue } from '../src/lib/history/reports.ts';
 
 const CHANGE_TYPES = [
   'control_parameter', 'schedule_point', 'override', 'boost', 'vacation', 'sensor_failure_defaults',
@@ -14,8 +14,8 @@ test('every change type has a name in plain words', () => {
 });
 
 test('temperatures get a decimal comma, other dots stay', () => {
-  assert.equal(decimalComma('Zone „Bad“ (23.5 °C) beendet'), 'Zone „Bad“ (23,5 °C) beendet');
-  assert.equal(decimalComma('Version 1.2 am 2026-12-27'), 'Version 1.2 am 2026-12-27');
+  assert.equal(temperatureCommas('Zone „Bad“ (23.5 °C) beendet'), 'Zone „Bad“ (23,5 °C) beendet');
+  assert.equal(temperatureCommas('Version 1.2 am 2026-12-27'), 'Version 1.2 am 2026-12-27');
 });
 
 test('the fields of an ended override are named and its instant is formatted', () => {

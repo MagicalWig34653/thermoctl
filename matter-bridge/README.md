@@ -127,7 +127,7 @@ lassen die bisherige Auswahl bestehen. Die Warnung enthält keine Nutzlast.
 | `sensor_fault` | `<Raum> Störung`, Kontakt | `sensor_fault`, `ON` = offen |
 | `window_alarm` | `<Raum> Fensteralarm`, Kontakt | `window_alarm`, `ON` = offen |
 | `outdoor_temperature` | „Außentemperatur“, Temperatursensor | `outdoor_temperature`, °C |
-| `armed` | „Regelung unscharf“, Kontakt | `armed`, `false` = offen |
+| `armed` | „Regelung nur zur Probe“, Kontakt | `armed`, `false` = offen |
 
 Ein geschlossener Kontakt hat in Matter `BooleanState.stateValue = true`. Fehlen frische Werte, ist das
 jeweilige Gerät nicht erreichbar. Fehlende Temperaturen erscheinen als `null`. Sensorstörung und Fensteralarm

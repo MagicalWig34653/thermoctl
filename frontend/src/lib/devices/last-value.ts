@@ -2,6 +2,7 @@
 // der Anlage (nicht der des Browsers). Der Server liefert Wert, Zeitpunkt und Alter; hier wird
 // nur formuliert.
 
+import { decimalComma } from '../rooms/decimal';
 import { formatAge, formatInstant } from '../rooms/logic';
 import type { ControllerProperty } from './types';
 
@@ -11,7 +12,7 @@ export function lastValueLine(
   now: Date = new Date(),
 ): string {
   if (property.last_value === null) return 'Noch kein Wert empfangen';
-  const shown = property.value_type === 'numeric' ? property.last_value.replace('.', ',') : property.last_value;
+  const shown = property.value_type === 'numeric' ? decimalComma(property.last_value) : property.last_value;
   const value = property.unit ? `${shown} ${property.unit}` : shown;
   if (property.last_value_at === null) return value;
   return `${value} · ${formatAge(property.last_value_age_seconds)} (${formatInstant(property.last_value_at, timeZone, now)})`;

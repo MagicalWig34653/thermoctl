@@ -142,7 +142,7 @@ PERMISSION_AREAS: list[tuple[str, str, list[str]]] = [
         "gehen Sollwerte an selbstregelnde Thermostatventile und Ein/Aus-Befehle "
         "an gewöhnliche Aktoren. Das Recht für die Fernüberwachung liest nur "
         "den Betriebszustand und ändert nichts. Die Stellprobe schaltet einen "
-        "Ausgang höchstens 5 Minuten ein, nur im scharfen Betrieb.",
+        "Ausgang höchstens 5 Minuten ein, nur bei eingeschalteter Regelung.",
         [
             "setting.manage", "control.arm", "control.disarm", "vacation.manage",
             "health.read", "control.probe",

@@ -556,7 +556,7 @@ async fn check_zone_timing(tx: &mut Tx<'_>, setting: &Setting, zone: &Zone) -> R
         }
         if fixed < required {
             return Err(invalid(format!(
-                "Zone '{}': Festtakt ({phase}) muss mindestens {required} Sekunden gemäß \
+                "Zone '{}': fester Rhythmus ({phase}) muss mindestens {required} Sekunden gemäß \
                  Mindestzeiten/Regelintervall dauern.",
                 zone.display_name
             )));

@@ -241,6 +241,8 @@ async fn claims_setpoints_and_requests_like_python() {
             (1, "-0.5"),
             (1, "0.5"),
             (3, "-0.5"),
+            (1, "0.0"),
+            (3, "0.0"),
         ] {
             let mut tx = pair.db.begin().await.expect("begin");
             rules::write_setpoint(&mut tx, 1, mode, decimal(value))
@@ -259,6 +261,7 @@ async fn claims_setpoints_and_requests_like_python() {
                     decimal("-20.0"),
                     decimal("35.0"),
                     mode == 1,
+                    None,
                 )
                 .await
                 .expect("step");

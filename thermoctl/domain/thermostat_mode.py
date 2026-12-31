@@ -34,7 +34,7 @@ MODE_LABELS = {
 MODE_DESCRIPTIONS = {
     MODE_CONTROLLED: (
         "thermoctl entscheidet über die Ein/Aus-Anforderung — mit Hysterese, "
-        "Mindestschaltdauer und Fensterkontakt — und gibt sie im scharfen Betrieb "
+        "Mindestschaltdauer und Fensterkontakt — und gibt sie bei eingeschalteter Regelung "
         "nach einem Neustart an diesen Aktor aus."
     ),
     MODE_SELF_REGULATING: (

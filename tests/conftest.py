@@ -66,7 +66,7 @@ TEST_DATABASE_URL = _isolate_worker()
 # which keeps the order among them that they have in a serial run. These names cover the files
 # that migrate a database of their own.
 MIGRATION_LOCK_FILES = re.compile(
-    r"test_(migration\w*|\w+_migration|schema_rollback|schema_state|datenpunkt|"
+    r"test_(migration\w*|\w+_migration|schema_rollback|schema_state|data_point|"
     r"docker_entrypoint)\.py"
 )
 
@@ -254,7 +254,7 @@ def _permissions_for_setup_wizard(
     """Seeds the permission table within the test transaction of ``tests/test_setup.py``.
 
     In production, every code from `Permission` already exists through the
-    migration `3685e30419a4_nachschlagetabellen`, before the setup wizard
+    migration `3685e30419a4_lookup_tables`, before the setup wizard
     ever runs. `Base.metadata.create_all()` in the ``engine`` fixture, by
     contrast, only creates the schema, no reference data — without these
     rows, `einrichtung_durchfuehren()` would fail with a `KeyError`, because

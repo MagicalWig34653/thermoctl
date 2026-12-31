@@ -4,7 +4,7 @@
 devices plant-wide, so that an upgraded installation can adopt a meter at all.
 
 Revision ID: c5a8e2f7d914
-Revises: b7e2c4a91f63
+Revises: a41d9c02e7b5
 """
 
 from collections.abc import Sequence
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c5a8e2f7d914"
-down_revision: str | Sequence[str] | None = "b7e2c4a91f63"
+down_revision: str | Sequence[str] | None = "a41d9c02e7b5"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

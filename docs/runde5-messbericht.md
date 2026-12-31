@@ -49,9 +49,9 @@ bleibt ein Befund.
 Wiederholung:
 
 ```console
-.venv/bin/python -m tools.runde5_messen queries --history 30
-.venv/bin/python -m tools.runde5_messen queries --history 43200
-.venv/bin/python -m tools.runde5_messen queries --history 43200 \
+.venv/bin/python -m tools.measure_round5 queries --history 30
+.venv/bin/python -m tools.measure_round5 queries --history 43200
+.venv/bin/python -m tools.measure_round5 queries --history 43200 \
   --baseline-vor-indexmigration
 ```
 
@@ -100,12 +100,12 @@ Jahresmenge zu entfernen.
 Wiederholung (Zielverzeichnis muss leer oder neu sein):
 
 ```console
-.venv/bin/python -m tools.runde5_messen growth --sample-rows 100000 \
+.venv/bin/python -m tools.measure_round5 growth --sample-rows 100000 \
   --directory /tmp/thermoctl-runde5-neu
 THERMOCTL_DATABASE_URL=sqlite:////tmp/thermoctl-runde5-jahr.sqlite \
   THERMOCTL_SECRET_KEY=01234567890123456789012345678901 \
   .venv/bin/alembic upgrade head
-.venv/bin/python -m tools.runde5_messen build-year \
+.venv/bin/python -m tools.measure_round5 build-year \
   --database /tmp/thermoctl-runde5-jahr.sqlite --zones 10
 ```
 
@@ -132,7 +132,7 @@ ein begrenztes Konfigurationswechselproblem, kein Wachstum durch normale 24-Stun
 Laufzeit. Wegen der künstlich extremen Wechselrate und nur 3,77 MiB wurde nichts geändert.
 
 ```console
-.venv/bin/python -m tools.runde5_messen cache --cycles 1440 --devices-per-cycle 10
+.venv/bin/python -m tools.measure_round5 cache --cycles 1440 --devices-per-cycle 10
 ```
 
 ## Änderungen

@@ -10,7 +10,7 @@ from tests.test_migrations import _alembic
 def test_upgrading_gives_meter_read_to_no_group(migrations_database_url: str) -> None:
     reset = _alembic(migrations_database_url, "downgrade", "base")
     assert reset.returncode == 0, reset.stderr
-    before = _alembic(migrations_database_url, "upgrade", "b7e2c4a91f63")
+    before = _alembic(migrations_database_url, "upgrade", "a41d9c02e7b5")
     assert before.returncode == 0, before.stderr
 
     db_engine = create_engine(migrations_database_url)
@@ -61,7 +61,7 @@ def test_upgrading_gives_meter_read_to_no_group(migrations_database_url: str) ->
             "meter.manage": False,
         }
 
-        down = _alembic(migrations_database_url, "downgrade", "b7e2c4a91f63")
+        down = _alembic(migrations_database_url, "downgrade", "a41d9c02e7b5")
         assert down.returncode == 0, down.stderr
         with db_engine.connect() as connection:
             left = connection.execute(

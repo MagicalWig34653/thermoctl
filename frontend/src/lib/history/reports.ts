@@ -1,6 +1,7 @@
 // Darstellungslogik für Heizzeit, Verschleiß und Ereignisse (ohne Svelte).
 
 import { ApiError } from '../api';
+import { decimalComma } from '../rooms/decimal';
 import { formatInstant } from '../rooms/logic';
 import type { RevertConflict } from './types';
 
@@ -155,7 +156,7 @@ const CHANGE_TYPE_LABELS: Record<string, string> = {
 export const changeTypeLabel = (code: string): string => CHANGE_TYPE_LABELS[code] ?? 'Sonstiges';
 
 /** Stored summaries write temperatures with a dot; shown with a decimal comma, old entries too. */
-export const decimalComma = (text: string): string => text.replace(/(\d)\.(\d+) °C/g, '$1,$2 °C');
+export const temperatureCommas = (text: string): string => text.replace(/(\d)\.(\d+) °C/g, '$1,$2 °C');
 
 const FIELD_LABELS: Record<string, string> = {
   cancelled_at: 'Beendet am',
@@ -170,5 +171,5 @@ export const fieldLabel = (field: string): string => FIELD_LABELS[field] ?? fiel
 export function fieldValue(value: string | null, timeZone: string): string {
   if (value === null) return '—';
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) return formatInstant(value, timeZone);
-  return /^-?\d+\.\d+$/.test(value) ? value.replace('.', ',') : value;
+  return /^-?\d+\.\d+$/.test(value) ? decimalComma(value) : value;
 }

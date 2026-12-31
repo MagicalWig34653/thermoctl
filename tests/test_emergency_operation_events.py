@@ -192,7 +192,8 @@ def test_ersatzquelle_recovery_against_wall_probe_starts_counting() -> None:
     assert out.events == _events(
         code=REASON_RUECKKEHR_LAEUFT,
         reason=(
-            "Rückkehrprüfung gegen Wandfühler: 1/3 neue Messwerte, 0/60 s durchgehend brauchbar."
+            "Rückkehrprüfung gegen Wandfühler: 1/3 neue Messwerte, "
+            "0 Sekunden von 1 Minute durchgehend brauchbar."
         ),
     )
 
@@ -223,7 +224,8 @@ def test_replacement_failing_beside_a_returning_wall_probe_starts_the_cycle(
         reason=(
             "Ersatzquelle während der Rückkehrprüfung ausgefallen — Notbetrieb, "
             f"{tail}"
-            "Rückkehrprüfung gegen Wandfühler: 1/3 neue Messwerte, 0/60 s durchgehend brauchbar."
+            "Rückkehrprüfung gegen Wandfühler: 1/3 neue Messwerte, "
+            "0 Sekunden von 1 Minute durchgehend brauchbar."
         ),
         handover=not signalled,
     )
@@ -242,7 +244,7 @@ def test_ersatzquelle_recovery_against_wall_probe_completes_and_ends_episode() -
     assert out.events == _events(
         code=REASON_RUECKKEHR_ABGESCHLOSSEN,
         reason=(
-            "Rückkehrprüfung gegen Wandfühler abgeschlossen (3 Messwerte, 120 s) — "
+            "Rückkehrprüfung gegen Wandfühler abgeschlossen (3 Messwerte, 2 Minuten) — "
             "Normalbetrieb wieder aufgenommen."
         ),
         ended=True,
@@ -353,7 +355,7 @@ def test_recovery_against_replacement_completes_but_keeps_episode_open() -> None
     assert out.events == _events(
         code=REASON_RUECKKEHR_ABGESCHLOSSEN,
         reason=(
-            "Rückkehrprüfung gegen TRV abgeschlossen (3 Messwerte, 120 s) — "
+            "Rückkehrprüfung gegen TRV abgeschlossen (3 Messwerte, 2 Minuten) — "
             "Ersatzquelle TRV aktiv, PI weiter ausgesetzt."
         ),
     )

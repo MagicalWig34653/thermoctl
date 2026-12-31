@@ -9,6 +9,7 @@
 //  - 401 (Zugang ungültig) hält den Takt an und sperrt die Ansicht. Es gibt keine Anmeldung.
 
 import { classifyFailure, createConnectionTracker, createProber } from '../connection';
+import { decimalComma } from '../rooms/decimal';
 import { createPoller } from '../rooms/poller';
 import type { KioskClient } from './client';
 import { describeFailure, replaceRoom, POLL_INTERVAL_MS, type KioskAction } from './logic';
@@ -154,7 +155,7 @@ export function createKiosk(deps: KioskDeps) {
         room,
         'step',
         () => deps.client.step(room.id, direction),
-        (u) => `${u.name}: Sollwert ${u.setpoint.temperature.replace('.', ',')} Grad`,
+        (u) => `${u.name}: Sollwert ${decimalComma(u.setpoint.temperature)} Grad`,
       ),
     boost: (room: KioskRoom) =>
       act(room, 'boost', () => deps.client.boost(room.id), (u) => `${u.name}: nächste Schaltung vorgezogen`),

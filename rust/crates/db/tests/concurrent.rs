@@ -25,7 +25,7 @@ async fn attempt(tx: &mut Tx<'static>, work: Work, version: i64) -> Result<()> {
         Work::Step(mode, direction) => {
             let step = Decimal::new(direction * 5, -1);
             let (low, high) = (Decimal::new(-200, -1), Decimal::new(350, -1));
-            assert!(rules::step_setpoint(tx, 1, mode, step, low, high, mode == 1).await?);
+            assert!(rules::step_setpoint(tx, 1, mode, step, low, high, mode == 1, None).await?);
         }
         Work::Save => rules::advance_dashboard_version(tx, 1, version).await?,
         Work::Lead => {

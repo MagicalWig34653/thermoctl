@@ -83,6 +83,13 @@ def test_changed_browser_test_runs_itself() -> None:
     assert (got["level"], got["browser"]) == ("small", "browser_tests/test_kiosk.py")
 
 
+def test_full_run_includes_the_room_page_step_test() -> None:
+    """Plus/Minus on the room page changes heating (D97A8012)."""
+    got = tl.select(["thermoctl/domain/modes.py"])
+    assert got["level"] == "full"
+    assert "browser_tests/test_room_mode_setpoints.py" in str(got["browser"]).split()
+
+
 def test_one_risky_file_makes_the_whole_change_full() -> None:
     assert tl.select(["README.md", "thermoctl/domain/zones.py"])["level"] == "full"
 
