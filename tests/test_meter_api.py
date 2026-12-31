@@ -338,6 +338,7 @@ def test_replacing_books_the_old_meter(
 
 @pytest.mark.parametrize("change", [
     {"end_value": "99"}, {"at": "2020-01-01T00:00:00Z"}, {"at": "2099-01-01T00:00:00Z"},
+    {"at": "0001-01-01T00:00:00+01:00"},  # no UTC equivalent
 ])
 def test_replacing_refuses_bad_input(
     client: TestClient, home: House, as_: Headers, inbox: metering.MeterInbox,

@@ -673,7 +673,10 @@ def replace(
         if not has_permission(principal, READ, point.zone_id):
             end = max(end, old.last_value)
         now = utcnow()
-        moment = now if at is None else naive_utc(at)
+        try:
+            moment = now if at is None else naive_utc(at)
+        except ValueError as exc:  # no UTC equivalent at the edge of the calendar
+            raise MeterError("validation", str(exc)) from None
         if moment > now + timedelta(minutes=5):
             raise MeterError("validation", "Das Datum liegt in der Zukunft.")
         try:

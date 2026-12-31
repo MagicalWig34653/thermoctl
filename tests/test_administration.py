@@ -6,7 +6,7 @@ to a zone where it would never apply.
 """
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from tests.helpers import (
@@ -29,7 +29,9 @@ from thermoctl.domain.administration import (
     delete_group,
     grant_permission,
     revoke_permission,
+    serialized_change,
     set_group_permissions,
+    set_group_ui_profile,
     set_password,
     set_user_active,
     set_user_group,
@@ -1022,3 +1024,22 @@ def test_deactivating_an_account_ends_its_sessions_for_good(session: Session) ->
     set_user_active(session, user, True, actor_id=None)
 
     assert resolve_session(session, cookie) is None
+
+
+def test_changing_a_group_deleted_meanwhile_is_a_concurrent_change(session: Session) -> None:
+    """The group was loaded, then somebody else deleted it: the `UPDATE` matches no row.
+
+    SQLAlchemy reports that as `StaleDataError`, not as a database error; without the
+    guard the request ended in a 500.
+    """
+    group = create_group(session, name="Gone", description=None, actor_id=None)
+    session.commit()
+    session.execute(
+        delete(AccessGroup).where(AccessGroup.id == group.id),
+        execution_options={"synchronize_session": False},
+    )
+
+    from thermoctl.domain.ui_profile import WebUiProfile
+
+    with pytest.raises(ConcurrentChange), serialized_change(session):
+        set_group_ui_profile(session, group, WebUiProfile.TENANT, actor_id=None)

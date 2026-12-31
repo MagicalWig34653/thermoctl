@@ -2,6 +2,12 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2026-12-31 · Gleichzeitig gelöschte Zeile ist eine gleichzeitige Änderung (Karte 0E1BC613)
+
+`serialized_change` behandelt `StaleDataError` wie die übrigen Kollisionen (409 statt 500). Grund: Der
+MariaDB-Lauf der CI traf beim Profilwechsel gegen das Löschen derselben Gruppe auf eine 500; der Fehler stammt
+nicht aus den Wasserzählern. Behoben am zentralen Schutz statt je Endpunkt.
+
 ## 2026-12-28 · Wasserzähler: Rechte, REST und MCP (Karte 0E1BC613)
 
 - **`meter.read` in keiner Gruppe, auch nicht in „Verwaltung“ bei der Ersteinrichtung.** Grund: Die Karte sagt „in
