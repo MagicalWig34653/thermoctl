@@ -150,9 +150,7 @@ def serialized_change(session: Session) -> Iterator[None]:
         raise _collision(exc) from exc
     except StaleDataError as exc:
         session.rollback()
-        log.warning(
-            "Gleichzeitige Verwaltungsänderung abgewiesen", extra={"fehler": str(exc)[:200]}
-        )
+        log.warning("Concurrent administration change rejected", extra={"error": str(exc)[:200]})
         raise ConcurrentChange(_COLLISION_MESSAGE) from exc
 
 
