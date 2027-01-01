@@ -45,7 +45,7 @@
         loadError = null;
       }
     } catch (error) {
-      if (order.acceptRead(ticket)) loadError = opsFailure(error).message;
+      if (order.acceptRead(ticket)) loadError = opsFailure(error, 'read').message;
     } finally {
       pendingReads -= 1;
     }

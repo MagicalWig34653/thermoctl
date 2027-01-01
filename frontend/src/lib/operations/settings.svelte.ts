@@ -27,7 +27,7 @@ export function createSettingsStore(api: Api) {
         data = await client.settings();
         failure = null;
       } catch (error) {
-        failure = opsFailure(error);
+        failure = opsFailure(error, 'read');
       } finally {
         loading = false;
       }
