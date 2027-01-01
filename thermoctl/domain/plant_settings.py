@@ -214,7 +214,7 @@ LABELS: dict[str, str] = {
     "default_window_resume_delay_seconds": "Nachlauf nach Fensterschluss (Sekunden)",
     "stuck_reading_hours": "Messwert gilt als festhängend nach (Stunden)",
     "measurement_retention_days": "Messwerte aufbewahren (Tage)",
-    "shadow_decision_retention_days": "Schattenentscheidungen aufbewahren (Tage)",
+    "shadow_decision_retention_days": "Regelentscheidungen aufbewahren (Tage)",
     "command_log_retention_days": "Schaltprotokoll aufbewahren (Tage)",
     "command_log_max_mb": "Schaltprotokoll, höchstens (MB)",
     "session_lifetime_seconds": "Sitzungsdauer (Sekunden)",

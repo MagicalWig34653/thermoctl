@@ -262,7 +262,7 @@ Die einzelnen Felder, mit ihren Grenzen aus `domain/plant_settings.py::LIMITS`:
 | `default_window_resume_delay_seconds` | Nachlauf nach Fensterschluss (Sekunden) | 0 – 3.600 | 120 |
 | `stuck_reading_hours` | Messwert gilt als festhängend nach (Stunden) | 1 – 168 | 12 |
 | `measurement_retention_days` | Messwerte aufbewahren (Tage) | 1 – 3.650 | 30 |
-| `shadow_decision_retention_days` | Schattenentscheidungen aufbewahren (Tage) | 1 – 3.650 | 365 |
+| `shadow_decision_retention_days` | Regelentscheidungen aufbewahren (Tage) | 1 – 3.650 | 365 |
 | `command_log_retention_days` | Schaltprotokoll aufbewahren (Tage) | 1 – 3.650 | 1.095 (3 Jahre) |
 | `command_log_max_mb` | Schaltprotokoll, höchstens (MB, geschätzt; die ältesten Einträge fallen zuerst weg) | 10 – 1.048.576 | 2.048 (2 GiB) |
 | `session_lifetime_seconds` | Sitzungsdauer (Sekunden) | 300 – 31.536.000 | 1.209.600 (14 Tage) |

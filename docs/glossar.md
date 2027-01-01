@@ -510,7 +510,7 @@ Siehe auch: [Nur zur Probe](#trockenlauf), [Notbetrieb](#notbetrieb), [Relaisver
 
 *Betrieb* — Die Anlaufphase, in der thermoctl mitentscheidet und protokolliert, damit sich seine Entscheidungen mit der bisherigen Steuerung vergleichen lassen.
 
-Technisch ist es derselbe Zustand wie „Nur zur Probe“. Die Aufbewahrungsfrist für Schattenentscheidungen ist einstellbar (ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt die Anleitung.
+Technisch ist es derselbe Zustand wie „Nur zur Probe“. Wie lange diese Entscheidungen aufbewahrt werden, ist einstellbar („Regelentscheidungen aufbewahren“, ab Werk 365 Tage). Wie der Vergleich mit der bisherigen Steuerung abläuft, beschreibt die Anleitung.
 
 [Anleitung](inbetriebnahme-schattenbetrieb.md)
 

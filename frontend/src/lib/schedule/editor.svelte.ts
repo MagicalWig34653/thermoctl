@@ -69,7 +69,7 @@ export function createEditor(client: ScheduleClient, zoneId: number) {
       preview = await client.preview(zoneId);
       previewError = null;
     } catch (error) {
-      previewError = scheduleFailure(error).message;
+      previewError = scheduleFailure(error, 'read').message;
     }
   }
 
@@ -85,7 +85,7 @@ export function createEditor(client: ScheduleClient, zoneId: number) {
       conflict = false;
     } catch (error) {
       if (mine !== generation) return;
-      loadError = scheduleFailure(error).message;
+      loadError = scheduleFailure(error, 'read').message;
     } finally {
       if (mine === generation) loading = false;
     }

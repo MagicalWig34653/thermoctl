@@ -106,7 +106,7 @@
             {t.control_allowed ? 'darf bedienen' : 'nur ansehen'}
           </p>
           <p class="m-0 text-sm text-muted-foreground">
-            Ausgestellt {formatDateTime(t.created_at, '—', tz)} · gültig bis {formatDateTime(t.expires_at, 'unbegrenzt', tz)} · zuletzt benutzt {formatDateTime(t.last_used_at, 'nie', tz)}
+            Ausgestellt {formatDateTime(t.created_at, '—', tz)} · {t.expires_at ? `gültig bis ${formatDateTime(t.expires_at, '—', tz)}` : 'gültig unbegrenzt'} · zuletzt benutzt {formatDateTime(t.last_used_at, 'nie', tz)}
           </p>
           {#if t.state === 'active'}
             <div class="pt-1">

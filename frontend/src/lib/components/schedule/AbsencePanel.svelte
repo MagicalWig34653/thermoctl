@@ -33,7 +33,7 @@
       info = await client.absence();
       loadError = null;
     } catch (error) {
-      loadError = scheduleFailure(error).message;
+      loadError = scheduleFailure(error, 'read').message;
     }
   }
   onMount(() => void load());

@@ -5,6 +5,7 @@
 
 import { FAILED_TEXT } from '../states';
 import { ApiError } from '../api';
+import { NETWORK_READ_MESSAGE } from '../rooms/logic';
 
 export type FailureKind =
   | 'conflict' // 409 version_conflict
@@ -31,13 +32,13 @@ export const STALE_MESSAGE =
 export const NETWORK_MESSAGE =
   'Der Server hat nicht geantwortet. Ob die Änderung gespeichert wurde, ist unklar -- bitte den Plan prüfen.';
 
-export function scheduleFailure(error: unknown): ScheduleFailure {
+export function scheduleFailure(error: unknown, mode: 'read' | 'write' = 'write'): ScheduleFailure {
   if (!(error instanceof ApiError)) {
     return { kind: 'other', message: 'Unerwarteter Fehler.', field: null, reload: true };
   }
   const { code, field, status } = error;
   if (error.kind === 'network') {
-    return { kind: 'network', message: NETWORK_MESSAGE, field: null, reload: true };
+    return { kind: 'network', message: mode === 'read' ? NETWORK_READ_MESSAGE : NETWORK_MESSAGE, field: null, reload: true };
   }
   if (error.kind === 'unauthorized' || error.stale) {
     return { kind: 'session', message: error.message, field: null, reload: false };
