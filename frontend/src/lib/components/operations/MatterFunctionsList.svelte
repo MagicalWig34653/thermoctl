@@ -24,7 +24,7 @@
       data = await client.matterFunctions();
       error = null;
     } catch (failure) {
-      error = opsFailure(failure).message;
+      error = opsFailure(failure, 'read').message;
     }
   }
   onMount(() => void load());

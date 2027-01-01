@@ -4,7 +4,7 @@ Letzte Aktualisierung: 2027-01-01. Diese Datei sagt, was **jetzt** gilt. Verlauf
 
 - **UX-Prüfung (Karte 6172FE77):** Bericht mit Bildern in [`ux/2027-01-01-ux-pruefung.md`](ux/2027-01-01-ux-pruefung.md).
   Behoben: „gültig unbegrenzt“, „Regelentscheidungen aufbewahren“, Ladefehler behaupten keine unklare Änderung mehr.
-  Offen (K1–K4 im Bericht): „Reserve“ ohne Geräteverbindung, „Zone“ statt „Raum“, Verlauf am Handy, Ladefehler ohne Knopf.
+  Offen (K1–K4 im Bericht): „Reserve“ ohne Geräteverbindung, Wortlaut („Zone“, Sie/du), Verlauf am Handy, Laden und Ladefehler.
 - **Aufgeräumt (Karte 774DA837):** Die ungenutzten Bausteine `accordion`, `alert`, `card`, `separator`, `table` und
   `textarea` unter `frontend/src/lib/components/ui/` und die `card`-Regeln in `glow.css` sind gelöscht; vorhanden sind
   `badge`, `button`, `dialog`, `input`, `label`, `switch`, `tabs`.

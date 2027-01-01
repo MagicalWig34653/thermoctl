@@ -30,7 +30,7 @@
     try {
       glossary = await client.glossary();
     } catch (error) {
-      failure = toFailure(error);
+      failure = toFailure(error, 'read');
     } finally {
       loading = false;
     }

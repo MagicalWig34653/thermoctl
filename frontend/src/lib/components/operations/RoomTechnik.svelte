@@ -43,7 +43,7 @@
       draft = draftFromParameters(next);
       loadFailure = null;
     } catch (error) {
-      const failure = opsFailure(error);
+      const failure = opsFailure(error, 'read');
       if (failure.kind === 'forbidden' || failure.kind === 'not_found') unavailable = true;
       else loadFailure = failure;
     } finally {
