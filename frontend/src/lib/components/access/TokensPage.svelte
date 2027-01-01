@@ -129,7 +129,7 @@
           </div>
           <p class="m-0 text-sm text-muted-foreground">
             {sourceLabel(t.source, t.client_name)} · ausgestellt {formatDateTime(t.created_at)} ·
-            gültig bis {formatDateTime(t.expires_at, 'unbegrenzt')} · zuletzt benutzt {formatDateTime(t.last_used_at, 'nie')}
+            {t.expires_at ? `gültig bis ${formatDateTime(t.expires_at)}` : 'gültig unbegrenzt'} · zuletzt benutzt {formatDateTime(t.last_used_at, 'nie')}
           </p>
           <p class="m-0 text-sm">
             <span class="text-muted-foreground">Rechte:</span> {grantSummary(t.permissions)}

@@ -70,3 +70,10 @@ test('Der Fehlertext enthält nie eingegebene Geheimnisse', () => {
   const f = accessFailure(forbidden('Das bisherige Passwort stimmt nicht.', 'wrong_password', 'current_password'));
   assert.equal(JSON.stringify(f).includes('hunter2'), false);
 });
+
+test('a failed load never claims that a change may be pending', () => {
+  const failure = accessFailure(new ApiError('network', 0, 'offline'), 'read');
+  assert.equal(failure.kind, 'network');
+  assert.doesNotMatch(failure.message, /angekommen|gespeichert/);
+  assert.match(failure.message, /Es wurde nichts geändert/);
+});

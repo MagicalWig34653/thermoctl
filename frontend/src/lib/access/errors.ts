@@ -2,6 +2,7 @@
 // nur in verständliche Sätze übersetzt und festgelegt, ob danach neu gelesen wird.
 // Schreibende Aufrufe werden nie wiederholt.
 import { ApiError } from '../api';
+import { NETWORK_READ_MESSAGE } from '../rooms/logic';
 import { SERVER_ERROR_TEXT } from '../states';
 
 export type AccessFailureKind =
@@ -36,7 +37,7 @@ const BY_CODE: Record<string, string> = {
 /** Konflikte, die kein veralteter Stand sind: die Eingabe ist das Problem, Neulesen ändert nichts. */
 const FINAL_CONFLICTS = new Set(['last_administrator', 'builtin_group', 'current_session', 'own_account', 'username_taken', 'name_taken']);
 
-export function accessFailure(error: unknown): AccessFailure {
+export function accessFailure(error: unknown, mode: 'read' | 'write' = 'write'): AccessFailure {
   if (!(error instanceof ApiError)) {
     return { kind: 'server', message: 'Unerwarteter Fehler.', field: null, code: null, reload: false };
   }
@@ -44,7 +45,7 @@ export function accessFailure(error: unknown): AccessFailure {
   if (error.kind === 'unauthorized' || error.stale) {
     return { ...base, kind: 'session', message: SESSION_MESSAGE, reload: false };
   }
-  if (error.kind === 'network') return { ...base, kind: 'network', message: NETWORK_MESSAGE, reload: true };
+  if (error.kind === 'network') return { ...base, kind: 'network', message: mode === 'read' ? NETWORK_READ_MESSAGE : NETWORK_MESSAGE, reload: true };
   const known = error.code !== null ? BY_CODE[error.code] : undefined;
   if (error.kind === 'forbidden') {
     // wrong_password und permission_not_held sind Antworten auf die Eingabe, kein Rechteverlust.

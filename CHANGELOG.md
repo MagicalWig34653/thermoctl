@@ -36,6 +36,9 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 
 ### Verbessert
 
+- Oberfläche: Zugänge ohne Ablauf heißen „gültig unbegrenzt“, die Aufbewahrung „Regelentscheidungen aufbewahren“,
+  und ein gescheitertes Laden behauptet nicht mehr, es sei eine Änderung offen.
+
 - Die Oberfläche spricht Alltagssprache statt Systemnamen; Dauern haben eine wählbare Einheit.
 - Gerätekarte und Anlagenbild zeigen nur noch. Zugeordnet wird unter „Geräte & Zuordnung“, Displays bekommen
   ihre Quelle unter „Bediengeräte“. Am Handy erscheint zuerst die Liste.

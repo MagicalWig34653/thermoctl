@@ -2,6 +2,14 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2027-01-01 · Wortwahl aus der UX-Prüfung (Karte 6172FE77)
+
+- **Lesen und Schreiben melden Netzfehler verschieden** (`accessFailure`, `scheduleFailure` mit `'read'`). Grund:
+  Beim bloßen Laden kann keine Änderung offen sein; derselbe Satz wie bei den Räumen.
+- **„Regelentscheidungen“ statt „Schattenentscheidungen“** in der Oberfläche. Grund: Aufbewahrt werden alle
+  Entscheidungen, und „Schatten“ ist ein Wort aus der Entwicklung.
+- **„gültig unbegrenzt“** für Zugänge ohne Ablauf statt „gültig bis unbegrenzt“.
+
 ## 2026-12-31 · Gleichzeitig gelöschte Zeile ist eine gleichzeitige Änderung (Karte 0E1BC613)
 
 `serialized_change` behandelt `StaleDataError` wie die übrigen Kollisionen (409 statt 500). Grund: Der

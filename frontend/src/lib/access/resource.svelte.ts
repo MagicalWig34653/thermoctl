@@ -17,7 +17,7 @@ export function createResource<T>(fetcher: () => Promise<T>) {
       forbidden = false;
     } catch (e) {
       if (mine !== generation) return;
-      const f = accessFailure(e);
+      const f = accessFailure(e, 'read');
       forbidden = f.kind === 'forbidden';
       error = f.message;
     }

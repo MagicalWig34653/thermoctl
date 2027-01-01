@@ -40,3 +40,10 @@ test('Alles andere bleibt eine allgemeine Meldung', () => {
   assert.equal(other.message, 'Das hat nicht geklappt. Bitte noch einmal versuchen.');
   assert.equal(scheduleFailure(http(409, 'Sonstiger Konflikt', 'something')).kind, 'other');
 });
+
+test('a failed load never claims that a change may be pending', () => {
+  const failure = scheduleFailure(new ApiError('network', 0, 'offline'), 'read');
+  assert.equal(failure.kind, 'network');
+  assert.doesNotMatch(failure.message, /angekommen|gespeichert/);
+  assert.match(failure.message, /Es wurde nichts geändert/);
+});
