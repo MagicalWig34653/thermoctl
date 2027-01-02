@@ -29,7 +29,7 @@ from tools.screenshots import _login
 pytestmark = pytest.mark.browser
 
 COLD, HOT, NEIGHBOUR, SUCCESSOR = "99999901", "99999902", "99999909", "99999903"
-SIZES = {"phone": (390, 844), "desk": (1280, 900)}
+SIZES = {"phone": (390, 844), "tablet": (820, 1180), "desk": (1280, 900)}
 
 
 @pytest.fixture(scope="module")
