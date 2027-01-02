@@ -311,3 +311,22 @@ def test_replacement_on_an_earlier_day_after_that_days_last_value(
         "discovered_id": found(inbox, value="0"), "end_value": "101",
         "day": yesterday.date().isoformat(),
     }))
+
+
+def test_changing_an_unknown_meter_is_not_found(client_als: Als, home: House) -> None:
+    response = send(client_als([MANAGE]), "PUT", f"{URL}/points/999999", {"name": "Keller"})
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
+
+
+def test_replacement_without_the_last_reading_changes_nothing(
+    client_als: Als, home: House, session: Session, inbox: metering.MeterInbox
+) -> None:
+    response = send(
+        client_als([MANAGE]), "POST", f"{URL}/points/{home.bath_point.id}/replace",
+        {"discovered_id": found(inbox), "end_value": " "},
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Bitte den letzten Stand angeben."
+    session.expire_all()
+    assert point_meter(session, home.bath_point).external_id == BATH_NUMBER
