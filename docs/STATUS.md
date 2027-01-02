@@ -1,6 +1,6 @@
 # Stand
 
-Letzte Aktualisierung: 2027-01-01. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
+Letzte Aktualisierung: 2027-01-02. Diese Datei sagt, was **jetzt** gilt. Verlauf steht in `CHANGELOG.md` und in Git.
 
 - **UX-Prüfung (Karte 6172FE77):** Bericht mit Bildern in [`ux/2027-01-01-ux-pruefung.md`](ux/2027-01-01-ux-pruefung.md).
   Behoben: „gültig unbegrenzt“, „Regelentscheidungen aufbewahren“, Ladefehler behaupten keine unklare Änderung mehr.
@@ -63,8 +63,10 @@ Letzte Aktualisierung: 2027-01-01. Diese Datei sagt, was **jetzt** gilt. Verlauf
   Browsertest `browser_tests/test_room_mode_setpoints.py` (läuft in CI).
 - **Heizstatus am Sonoff-Display (Karte F0EFFFC4):** Nur [Konzept](konzept-heizanzeige-display.md), nichts gebaut.
   Offen: Versuch am Gerät und Entscheidung des Projektinhabers.
-- **Wasserzähler (Karten F60B82DD, A47DD70E, 0E1BC613): Speicherung, Empfang über MQTT, Rechte, REST und MCP stehen,
-  noch ohne Oberfläche und Meldung.** Kern ohne Datenbank und Netz in `domain/metering.py` (Fälle unter
+- **Wasserzähler (Karten F60B82DD, A47DD70E, 0E1BC613): Speicherung, Empfang über MQTT, Rechte, REST, MCP und die Seite
+  „Geräte → Zähler“ stehen, noch ohne Seite „Wasser“ und Meldung.** Die Seite (`ui_api_meters.py`, `MetersPage.svelte`,
+  Browsertest `browser_tests/test_meters_page.py` gegen Mosquitto, läuft in CI) braucht `meter.manage`; Werte zeigt sie
+  nur mit `meter.read`. Kern ohne Datenbank und Netz in `domain/metering.py` (Fälle unter
   `contracts/metering/`), Ablage in `services/metering.py`, Rechte und Verwaltung für REST und MCP in
   `services/meter_management.py`. Tabellen per Migration `b7e2c4a91f63`, Rechte, Vorgaben und Dauerlauf-Antwort per
   `c5a8e2f7d914`. `meter.read` (je Raum) hat nach Einrichtung und Upgrade niemand; `meter.manage` zeigt keinen
@@ -73,7 +75,7 @@ Letzte Aktualisierung: 2027-01-01. Diese Datei sagt, was **jetzt** gilt. Verlauf
   liest die Nachrichten des Boards vom primären Broker ([MQTT](mqtt.md)); retained Nachrichten werden nie
   gespeichert. Nicht übernommene Zähler, Ausblendungen und Empfangsstärke stehen nur im Arbeitsspeicher
   (`app.state.meter_inbox`); ein MCP-Prozess ohne den Dienst (stdio, eigener Port) kann deshalb nicht übernehmen.
-  Nicht mit dem echten Board geprüft. **Offen (Folgekarten):** Seite „Wasser“ und „Zähler“, Meldung bei Dauerlauf
+  Nicht mit dem echten Board geprüft. **Offen (Folgekarten):** Seite „Wasser“, Meldung bei Dauerlauf
   samt Schalter, Vergleich mit dem Vorzeitraum, Zeile im Fleet-Bericht. Die Rust-Anwendung (`crates/app`) empfängt
   keine Zählerwerte, bietet die Zähler-Endpunkte nicht an, und ihr Aufräumen kennt sie nicht; `crates/db` und
   `crates/auth` kennen Schema und Rechte.

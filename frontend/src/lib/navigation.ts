@@ -106,7 +106,7 @@ export const AREAS: readonly NavArea[] = [
     id: 'geraete',
     label: 'Geräte',
     group: 'Verwaltung',
-    description: 'Geräte, Zuordnungen, Temperaturquellen und Bediengeräte.',
+    description: 'Geräte, Zuordnungen, Temperaturquellen, Zähler und Bediengeräte.',
     pages: [
       {
         id: 'liste',
@@ -114,6 +114,13 @@ export const AREAS: readonly NavArea[] = [
         paths: ['/devices'],
         keywords:
           'Sensor Aktor Integration Adresse Zuordnung Temperaturquelle Ersatzsensor Offset Gerät austauschen Austausch',
+      },
+      {
+        id: 'zaehler',
+        label: 'Zähler',
+        paths: ['/meters'],
+        keywords:
+          'Wasserzähler Kaltwasser Warmwasser Zählerstand übernehmen Tausch Stichtag Aufbewahrung Dauerlauf Empfänger Verbrauch',
       },
       {
         id: 'bediengeraete',
