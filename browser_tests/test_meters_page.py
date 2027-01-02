@@ -218,24 +218,37 @@ def test_a_person_manages_water_meters(
 
 
 def test_loading_and_failure_are_said_in_words(browser: Browser, server: LiveServer) -> None:
-    context = browser.new_context(
-        base_url=server.base_url, viewport={"width": 390, "height": 844}, locale="de-DE"
-    )
-    page = context.new_page()
-    _login(page, server.admin_username, server.admin_password)
-    held: list = []
-    page.route("**/ui-api/meters", lambda route: held.append(route))
-    page.goto("/app/geraete/zaehler")
-    expect(page.get_by_test_id("loading-cards")).to_be_visible()
+    """Every size and colour scheme; the placeholders are stacked like the finished page."""
+    login = browser.new_context(base_url=server.base_url, locale="de-DE")
+    _login(login.new_page(), server.admin_username, server.admin_password)
+    state = login.storage_state()
+    login.close()
     folder = os.environ.get("METER_SHOTS")
     if folder:
-        page.screenshot(path=f"{folder}/9-loading-phone-light.png")
-    page.wait_for_timeout(200)
-    held.pop().fulfill(status=500, body="")
-    expect(page.get_by_test_id("error-state")).to_be_visible()
-    if folder:
-        page.screenshot(path=f"{folder}/10-load-error-phone-light.png")
-    page.unroute("**/ui-api/meters")
-    page.get_by_role("button", name="Erneut versuchen").click()
-    expect(page.get_by_test_id("meter-settings")).to_be_visible()
-    context.close()
+        Path(folder).mkdir(parents=True, exist_ok=True)
+    for size, (width, height) in SIZES.items():
+        for scheme in ("light", "dark"):
+            context = browser.new_context(
+                base_url=server.base_url, viewport={"width": width, "height": height},
+                locale="de-DE", color_scheme=scheme, reduced_motion="reduce",
+                storage_state=state, device_scale_factor=2 if size == "phone" else 1,
+            )
+            page = context.new_page()
+            held: list = []
+            page.route("**/ui-api/meters", lambda route, held=held: held.append(route))
+            page.goto("/app/geraete/zaehler")
+            cards = page.get_by_test_id("loading-cards").locator("li")
+            expect(cards.first).to_be_visible()
+            boxes = [card.bounding_box() for card in cards.all()]
+            assert len({(box["x"], box["width"]) for box in boxes}) == 1, f"{size}: {boxes}"
+            if folder:
+                page.screenshot(path=f"{folder}/9-loading-{size}-{scheme}.png")
+            page.wait_for_timeout(200)
+            held.pop().fulfill(status=500, body="")
+            expect(page.get_by_test_id("error-state")).to_be_visible()
+            if folder:
+                page.screenshot(path=f"{folder}/10-load-error-{size}-{scheme}.png")
+            page.unroute("**/ui-api/meters")
+            page.get_by_role("button", name="Erneut versuchen").click()
+            expect(page.get_by_test_id("meter-settings")).to_be_visible()
+            context.close()
