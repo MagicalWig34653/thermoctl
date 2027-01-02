@@ -22,7 +22,8 @@ etwas so entschieden wurde — steht in [docs/STATUS.md](docs/STATUS.md).
 ### Neu
 
 - Wasserzähler über REST und MCP: übernehmen, tauschen, entfernen, Verbrauch lesen, Dauerlauf bestätigen
-  ([docs/api.md](docs/api.md#wasserzähler)). Eine Seite in der Oberfläche gibt es noch nicht.
+  ([docs/api.md](docs/api.md#wasserzähler)). In der Oberfläche unter
+  „Geräte → Zähler“ ([docs/bedienung.md](docs/bedienung.md#wasserzähler)); eine Seite für den Verbrauch folgt.
 
 ### Geändert
 

@@ -14,6 +14,7 @@ export const PAGE_LOADERS: Record<string, PageLoader> = {
   'auswertung/ereignisse': () => import('$lib/components/history/EventsPage.svelte'),
   'auswertung/verschleiss': () => import('$lib/components/history/WearPage.svelte'),
   'geraete/liste': () => import('$lib/components/devices/DevicesPage.svelte'),
+  'geraete/zaehler': () => import('$lib/components/devices/MetersPage.svelte'),
   'geraete/bediengeraete': () => import('$lib/components/devices/ControllersPage.svelte'),
   'geraete/anlagenbild': () => import('$lib/components/devices/PlantPage.svelte'),
   'geraete/karte': () => import('$lib/components/devices/MapPage.svelte'),

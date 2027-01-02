@@ -68,6 +68,8 @@ BROWSER = (
     "browser_tests/test_room_mode_setpoints.py",
     # The suggested sensor offset on the operations page (30AFA9B2).
     "browser_tests/test_emergency_offset_text.py",
+    # Water meters against a real Mosquitto (D9336213).
+    "browser_tests/test_meters_page.py",
 )
 BROWSER_TEST = re.compile(r"browser_tests/test_\w+\.py")
 

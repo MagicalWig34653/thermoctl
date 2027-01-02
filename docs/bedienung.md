@@ -519,6 +519,20 @@ Wer ihn sehen soll, bekommt es hier, auf Wunsch nur für einzelne Räume.
 Rechte auf dem Handy [hell](bilder/wasserzaehler/rechte-handy-hell.png) und
 [dunkel](bilder/wasserzaehler/rechte-handy-dunkel.png)).
 
+### Wasserzähler
+
+Unter **Geräte → Zähler** verwaltet, wer das Recht `meter.manage` hat, die Wasserzähler. Die Werte kommen vom
+Zähler-Empfänger über MQTT ([MQTT](mqtt.md)). Oben steht, ob der Empfänger verbunden ist. Ein neu gefundener Zähler
+wird erst gespeichert, wenn ihn jemand übernimmt (mit Name und Raum); „Nicht übernehmen“ blendet ihn bis zum nächsten
+Neustart aus. Je Zähler: Raum wählen, umbenennen, nach einem Zählertausch den neuen eintragen, entfernen (die Werte
+bleiben oder werden mitgelöscht). Darunter stehen, wer den Verbrauch sieht, und die Vorgaben für Hinweis, Stichtag und
+Aufbewahrung. Den Zählerstand zeigt die Seite nur Personen mit `meter.read`.
+
+![Seite „Zähler“ mit zwei Wasserzählern, erfundene Werte](bilder/wasserzaehler/seite-zaehler-rechner-hell.png)
+
+Handy: [hell](bilder/wasserzaehler/seite-zaehler-handy-hell.png), [dunkel](bilder/wasserzaehler/seite-zaehler-handy-dunkel.png);
+Rechner [dunkel](bilder/wasserzaehler/seite-zaehler-rechner-dunkel.png).
+
 **Vorschau:** In der Benutzerliste zeigt „Vorschau“, wie die Oberfläche für eine Person
 aussieht — Navigation (als Baum, nicht klickbar), ihre Rechte als Liste und ihre Übersicht.
 Das ist reine Ansicht: Man meldet sich nicht als diese Person an und kann nichts verändern.

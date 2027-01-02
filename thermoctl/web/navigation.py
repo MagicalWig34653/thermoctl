@@ -57,6 +57,13 @@ NAVIGATION_ITEMS: tuple[NavigationItem, ...] = (
         "thermoctl.web.ui_api_operations.show_operation",
         section="main",
     ),
+    NavigationItem(
+        "/meters",
+        "Zähler",
+        "meter.manage",
+        "thermoctl.web.ui_api_meters.show_meters",
+        section="system",
+    ),
     # -- Analyse -----------------------------------------------------------------
     NavigationItem(
         "/statistics",
