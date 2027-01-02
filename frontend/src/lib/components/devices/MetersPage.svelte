@@ -195,7 +195,7 @@
 {#if loadError && !data}
   <ErrorState message={loadError} onretry={() => { loadError = null; void load(); }} />
 {:else if !data || !form}
-  <div class="max-w-3xl"><LoadingState cards={[180, 180]} /></div>
+  <div class="max-w-3xl"><LoadingState cards={[180, 180]} stacked /></div>
 {:else}
   <div class="grid max-w-3xl gap-4">
     {#if loadError}<Notice tone="warn">{loadError} Die Angaben unten sind vielleicht nicht mehr aktuell.</Notice>{/if}

@@ -235,7 +235,7 @@ def test_loading_and_failure_are_said_in_words(browser: Browser, server: LiveSer
             )
             page = context.new_page()
             held: list = []
-            page.route("**/ui-api/meters", lambda route, held=held: held.append(route))
+            page.route("**/ui-api/meters", lambda route: held.append(route))  # noqa: B023
             page.goto("/app/geraete/zaehler")
             cards = page.get_by_test_id("loading-cards").locator("li")
             expect(cards.first).to_be_visible()

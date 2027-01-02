@@ -3,9 +3,9 @@
   // noch keine Navigation); sonst nur der ruhige Hinweis innerhalb einer Seite.
   import { LOADING_TEXT } from '$lib/states';
 
-  // `cards`: Höhen der Platzhalter im Raster der fertigen Seite (zweispaltig ab `lg`), damit beim
-  // Laden nichts wächst oder rutscht. `table`: Kopfzeile und so viele Zeilen, wo eine Tabelle folgt.
-  let { framed = false, cards, table }: { framed?: boolean; cards?: number[]; table?: number } = $props();
+  // `cards`: Höhen der Platzhalter im Raster der fertigen Seite (zweispaltig ab `lg`, mit
+  // `stacked` einspaltig), damit beim Laden nichts wächst oder rutscht. `table`: Kopfzeile und so viele Zeilen, wo eine Tabelle folgt.
+  let { framed = false, cards, stacked = false, table }: { framed?: boolean; cards?: number[]; stacked?: boolean; table?: number } = $props();
 </script>
 
 {#if framed}
@@ -21,7 +21,7 @@
     </main>
   </div>
 {:else if cards}
-  <ul class="m-0 grid list-none gap-4 p-0 lg:grid-cols-2" data-testid="loading-cards" aria-busy="true" data-loading>
+  <ul class={`m-0 grid list-none gap-4 p-0 ${stacked ? '' : 'lg:grid-cols-2'}`} data-testid="loading-cards" aria-busy="true" data-loading>
     {#each cards as height, i (i)}
       <li class="overflow-hidden rounded-xl border bg-card p-5" style:height={`${height}px`}>
         {#if i === 0}<p class="m-0 mb-3 text-muted-foreground" role="status">{LOADING_TEXT}</p>{/if}
