@@ -18,7 +18,10 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,6 +30,11 @@ JOBS = (
     "level", "docs", "frontend", "pruefen", "docker-build", "vorgaenger", "contracts",
     "matter-bridge", "rust", "image",
 )
+# Only main stores caches that every branch can read, so a change to these always runs there.
+CACHED = {
+    "pyproject.toml", "frontend/package-lock.json", "matter-bridge/package-lock.json",
+    "rust/Cargo.lock", "rust/rust-toolchain.toml",
+}
 # Always part of a small run: every old path ends in the SPA, no dead paths, layering.
 BASE = ("tests/test_architecture.py", "tests/test_no_dead_paths.py", "tests/test_smoke_test.py")
 # Tests that read the documentation; they run for a docs change too.
@@ -124,16 +132,17 @@ def select(paths: list[str], force: bool = False) -> dict[str, object]:
     }
 
 
-def expected(level: str, event: str, ref: str) -> list[str]:
+def expected(level: str, event: str, ref: str, reused: bool = False) -> list[str]:
     """Jobs that have to succeed."""
     if level == "docs":
         return ["level", "docs"]
-    jobs = ["level", "docs", "frontend", "pruefen"]
+    jobs = ["level", "docs"] if reused else ["level", "docs", "frontend", "pruefen"]
     # On a push docker.yml (`image`) builds and smokes both architectures before publishing.
     if event != "push":
         jobs.append("docker-build")
     if level == "full":
-        jobs += ["vorgaenger", "contracts", "matter-bridge", "rust"]
+        # `vorgaenger` also depends on the newest release, not only on the files of this commit.
+        jobs += ["vorgaenger"] if reused else ["vorgaenger", "contracts", "matter-bridge", "rust"]
     if event == "push" and (ref == "refs/heads/main" or ref.startswith("refs/tags/v")):
         jobs.append("image")
     return jobs
@@ -145,7 +154,7 @@ def gate(needs: dict, event: str = "pull_request", ref: str = "") -> list[str]:
     got = level.get("outputs", {}).get("level")
     if level.get("result") != "success" or got not in ("docs", "small", "full"):
         return ["level selection did not succeed"]
-    required = expected(got, event, ref)
+    required = expected(got, event, ref, reused=bool(level["outputs"].get("reused")))
     return [
         f"{job}: {needs.get(job, {}).get('result', 'missing')}"
         for job in JOBS
@@ -172,6 +181,48 @@ def changed_paths(event_name: str, event: dict, ref: str) -> list[str]:
         except (subprocess.CalledProcessError, KeyError):
             return []  # new branch or rewritten history
     return []  # tags, manual and nightly runs
+
+
+def green_run(
+    get: Callable[[str], Any], level: str, before: str, tree: str, repo: str, now: datetime
+) -> str:
+    """The pull request run that already tested exactly the files `tree` of this push, or "".
+
+    Only a run of this repository from the last day whose branch contained `before`: then the merge
+    it tested is the branch itself.
+    """
+    runs = get(f"actions/workflows/{WORKFLOW}/runs?event=pull_request&status=success&per_page=50")
+    for run in runs["workflow_runs"]:
+        if run["head_commit"]["tree_id"] != tree:
+            continue
+        if (run["head_repository"] or {}).get("full_name") != repo:
+            continue
+        if now - datetime.fromisoformat(run["updated_at"]) > timedelta(hours=24):
+            continue
+        change = get(f"compare/{before}...{run['head_sha']}")
+        files = {file["filename"] for file in change["files"]}
+        # GitHub lists at most 300 files.
+        if change["status"] != "ahead" or len(files) >= 300 or files & CACHED:
+            continue
+        jobs = get(f"actions/runs/{run['id']}/jobs?per_page=100")["jobs"]
+        green = {job["name"] for job in jobs if job["conclusion"] == "success"}
+        if green & {"test-scope (full)", f"test-scope ({level})"}:
+            return str(run["html_url"])
+    return ""
+
+
+def reused(level: str, event: dict) -> str:
+    """`green_run` for the push to main that runs now; anything unclear means testing again."""
+    repo = os.environ["GITHUB_REPOSITORY"]
+    try:
+        return green_run(
+            lambda path: json.loads(_gh("api", f"repos/{repo}/{path}")),
+            level, event["before"], _git("rev-parse", "HEAD^{tree}")[0].strip(), repo,
+            datetime.now(UTC),
+        )
+    except (subprocess.CalledProcessError, KeyError, TypeError, ValueError) as error:
+        print(f"the earlier runs could not be read, so everything runs: {error!r}")
+        return ""
 
 
 LINK = re.compile(r"\]\(<?([^)>\s]+)>?(?:\s+\"[^\"]*\")?\)")
@@ -227,6 +278,8 @@ def main(argv: list[str]) -> int:
         got = select(
             changed_paths(name, event, os.environ["GITHUB_REF"]), force="full-tests" in labels
         )
+        on_main = name == "push" and os.environ["GITHUB_REF"] == "refs/heads/main"
+        got["reused"] = reused(str(got["level"]), event) if on_main else ""
         lines = "".join(
             f"{key}={value if isinstance(value, str) else json.dumps(value)}\n"
             for key, value in got.items()

@@ -2,6 +2,15 @@
 
 Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
 
+## 2027-01-02 · Main wiederholt keinen Testlauf über dieselben Dateien (Karte DCDF05FC)
+
+- **Hat der Pull Request genau diese Dateien in den letzten 24 Stunden grün geprüft, laufen die Tests auf `main` nicht
+  noch einmal** (`tools/test_level.py`, `green_run`). Bedingung: Der Zweig enthielt `main` schon. Ist etwas unklar oder
+  ändern sich Lock-Dateien, läuft alles wie bisher. Grund: Runner sind knapp, der zweite Lauf kostete rund 55
+  Rechenminuten und prüfte dasselbe.
+- **Immer weiter auf `main`:** Texte und Zugangsdaten, die Prüfung gegen die vorige Freigabe (hängt auch vom neuesten
+  Freigabe-Tag ab) und Bau, Startprobe und Veröffentlichung der Images. Tags und der Nachtlauf prüfen wie bisher alles.
+
 ## 2027-01-01 · Wortwahl aus der UX-Prüfung (Karte 6172FE77)
 
 - **Lesen und Schreiben melden Netzfehler verschieden** (`accessFailure`, `scheduleFailure` mit `'read'`). Grund:

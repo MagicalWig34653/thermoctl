@@ -1,5 +1,6 @@
 """Tests for the selection of the three test levels (tools/test_level.py)."""
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -141,6 +142,67 @@ def test_main_and_tag_pushes_need_the_image() -> None:
     assert "image" not in tl.expected("full", "pull_request", "")
     assert tl.gate(_needs("small", "push", "refs/heads/main", image="skipped"),
                    "push", "refs/heads/main")
+
+
+RUNS = f"actions/workflows/{tl.WORKFLOW}/runs?event=pull_request&status=success&per_page=50"
+
+
+def _green_run(level: str = "full", **change: object) -> str:
+    now = datetime(2027, 1, 2, 12, tzinfo=UTC)
+    fact: dict = {"tree": "tree", "repo": {"full_name": "o/r"}, "hours": 1,
+                  "status": "ahead", "files": ["thermoctl/app.py"], "job": "test-scope (full)",
+                  "conclusion": "success"}
+    fact.update(change)
+    answers = {
+        RUNS: {"workflow_runs": [{
+            "id": 7, "html_url": "https://example.org/7", "head_sha": "head",
+            "head_commit": {"tree_id": fact["tree"]}, "head_repository": fact["repo"],
+            "updated_at": (now - timedelta(hours=fact["hours"])).isoformat(),
+        }]},
+        "compare/before...head": {"status": fact["status"],
+                                  "files": [{"filename": name} for name in fact["files"]]},
+        "actions/runs/7/jobs?per_page=100": {
+            "jobs": [{"name": fact["job"], "conclusion": fact["conclusion"]}]},
+    }
+    return tl.green_run(answers.__getitem__, level, "before", "tree", "o/r", now)
+
+
+def test_the_green_pull_request_run_of_the_same_files_counts() -> None:
+    assert _green_run() == _green_run("small") == "https://example.org/7"
+    assert _green_run("small", job="test-scope (small)") == "https://example.org/7"
+
+
+@pytest.mark.parametrize("change", [
+    {"tree": "other"}, {"repo": {"full_name": "fork/r"}}, {"repo": None}, {"hours": 25},
+    {"status": "diverged"}, {"files": ["rust/Cargo.lock"]},
+    {"files": ["thermoctl/app.py", "pyproject.toml"]},
+    {"files": [str(number) for number in range(300)]}, {"conclusion": "failure"},
+    {"job": "test-scope (small)"}, {"job": "pruefen (sqlite)"},
+])
+def test_anything_unclear_about_the_earlier_run_tests_again(change: dict) -> None:
+    assert _green_run(**change) == ""
+
+
+def test_a_reused_result_still_needs_the_predecessor_check_and_the_image() -> None:
+    main = ("push", "refs/heads/main")
+    assert tl.expected("full", *main, reused=True) == ["level", "docs", "vorgaenger", "image"]
+    needs = {job: {"result": "skipped", "outputs": {}} for job in tl.JOBS}
+    for job in tl.expected("full", *main, reused=True):
+        needs[job] = {"result": "success", "outputs": {}}
+    needs["level"]["outputs"] = {"level": "full", "reused": "https://example.org/7"}
+    assert tl.gate(needs, *main) == []
+    for job in ("vorgaenger", "image"):
+        assert tl.gate({**needs, job: {"result": "skipped"}}, *main)
+    # Without a named run the same results are red.
+    needs["level"]["outputs"] = {"level": "full", "reused": ""}
+    assert tl.gate(needs, *main)
+
+
+def test_only_the_repeated_jobs_ask_for_the_earlier_run() -> None:
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+    asking = {name for name, job in jobs.items() if "outputs.reused" in str(job.get("if", ""))}
+    full = set(tl.expected("full", "push", "refs/heads/main"))
+    assert asking == full - set(tl.expected("full", "push", "refs/heads/main", reused=True))
 
 
 def test_failed_selection_is_not_green() -> None:

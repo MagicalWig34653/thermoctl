@@ -35,6 +35,8 @@ jobs:
       platforms: ${{ steps.select.outputs.platforms }}
       tests: ${{ steps.select.outputs.tests }}
       browser: ${{ steps.select.outputs.browser }}
+      # The pull request run that already tested exactly these files; its tests do not run again on main.
+      reused: ${{ steps.select.outputs.reused }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,6 +52,8 @@ jobs:
             tests/test_test_level.py -k "not tracked_docs"
       - name: Select the test level
         id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python tools/test_level.py select
 
   # Short check for every level: links, credentials and the tests that read the docs.
@@ -104,7 +108,7 @@ jobs:
   # (eigene Node-Stufe in docker/Dockerfile); docker.yml braucht daher nichts Zusätzliches.
   frontend:
     needs: level
-    if: needs.level.outputs.level != 'docs'
+    if: needs.level.outputs.level != 'docs' && !needs.level.outputs.reused
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -131,7 +135,7 @@ jobs:
 
   pruefen:
     needs: [level, frontend]
-    if: needs.level.outputs.level != 'docs'
+    if: needs.level.outputs.level != 'docs' && !needs.level.outputs.reused
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -303,7 +307,7 @@ jobs:
   # (tests/test_contracts.py), die der Matter-Bridge `matter-bridge`.
   contracts:
     needs: level
-    if: needs.level.outputs.level == 'full'
+    if: needs.level.outputs.level == 'full' && !needs.level.outputs.reused
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -319,7 +323,7 @@ jobs:
   # Tests; der Abbild-Bau samt Smoke je Architektur steht im Job docker-build.
   matter-bridge:
     needs: level
-    if: needs.level.outputs.level == 'full'
+    if: needs.level.outputs.level == 'full' && !needs.level.outputs.reused
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -347,7 +351,7 @@ jobs:
 
   rust:
     needs: level
-    if: needs.level.outputs.level == 'full'
+    if: needs.level.outputs.level == 'full' && !needs.level.outputs.reused
     uses: ./.github/workflows/rust.yml
 
   # Publishes only after the tests of the level are green: sha tags from main, version tags and
