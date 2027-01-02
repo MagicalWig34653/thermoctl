@@ -10,7 +10,10 @@ Kurze ADRs: Datum, Entscheidung, Grund. Neue Einträge oben.
   Meldung gesendet; der Hinweis steht beim Zähler (nur mit `meter.read`).
 - **Vor dem ersten neuen Wert** steht „Noch kein neuer Wert“ statt „Kein Empfang“. Grund: Direkt nach dem Übernehmen
   oder einem Neustart ist nichts gestört.
-- **Tauschdatum ist ein Tag:** heute zählt als jetzt, ein früherer Tag als 12 Uhr am Ort der Anlage.
+- **Tauschdatum ist ein Tag:** heute zählt als jetzt, ein früherer Tag als dessen Ende am Ort der Anlage.
+  Grund: Der alte Zähler kann an dem Tag noch nachmittags gemeldet haben.
+- **Dialoge nennen den Zähler, auf dem sie geöffnet wurden** (Gegenlesen Codex). Hat ihn inzwischen jemand
+  getauscht oder entfernt, ändert sich nichts. Raum und Name werden einzeln gespeichert.
 - **Stichtag als Tag und Monat** wählbar. Grund: REST erlaubt jeden Tag, die Oberfläche soll nicht weniger können.
 
 ## 2027-01-01 · Wortwahl aus der UX-Prüfung (Karte 6172FE77)

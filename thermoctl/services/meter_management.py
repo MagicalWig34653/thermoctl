@@ -617,20 +617,33 @@ def adopt(
     return _view(session, principal, point_row(session, point_id), inbox, now)
 
 
+def _check_expected(meter: Meter | None, expected: str | None) -> None:
+    """`expected` is the meter number the caller was looking at, "" for a point without a
+    meter; `None` skips the check. Someone else may have replaced it in the meantime."""
+    if expected is not None and expected != (meter.external_id if meter else ""):
+        raise MeterError(
+            "conflict", "Der Zähler wurde inzwischen geändert. Bitte prüfe ihn noch einmal."
+        )
+
+
 def update_point(
     session: Session,
     principal: Principal,
     point_id: int,
     *,
-    name: str,
+    name: str | None,
     zone_id: int | None,
     inbox: metering.MeterInbox | None,
     source: str,
+    keep_zone: bool = False,
 ) -> PointView:
-    """Renames a point and sets its room (`None`: no room)."""
+    """Renames a point and sets its room (`None`: no room). A `name` of `None` and
+    `keep_zone` leave that part as it is."""
     require(principal, MANAGE)
     with _writing(session):
         point = point_row(session, point_id)
+        if keep_zone:
+            zone_id = point.zone_id
         _check_zone(session, zone_id)
         # Moving a point moves its history: nobody may hand it to themselves that way.
         if has_permission(principal, READ, zone_id) and not has_permission(
@@ -640,7 +653,8 @@ def update_point(
                 f"Recht {READ} fehlt für den bisherigen Raum; in einen Raum, dessen "
                 "Verbrauch du siehst, darf die Messstelle so nicht verschoben werden"
             )
-        point.name, point.zone_id = _named(name), zone_id
+        point.name = point.name if name is None else _named(name)
+        point.zone_id = zone_id
         _record(session, principal, source, "meter.update",
                 f"Messstelle geändert: {point.name}", point.id)
     return _view(session, principal, point_row(session, point_id), inbox, utcnow())
@@ -657,6 +671,7 @@ def replace(
     start_value: Decimal | None,
     at: datetime | None,
     source: str,
+    expected: str | None = None,
 ) -> PointView:
     require(principal, MANAGE)
     with _writing(session):
@@ -665,6 +680,7 @@ def replace(
         if reading.kind != point.kind:
             raise MeterError("validation", "Der neue Zähler misst etwas anderes.")
         old = _active(session, point)
+        _check_expected(old, expected)
         if old is None:
             raise MeterError("conflict", "Diese Messstelle wurde entfernt.")
         end = _amount(end_value)
@@ -699,12 +715,19 @@ def replace(
 
 
 def remove(
-    session: Session, principal: Principal, point_id: int, *, keep_values: bool, source: str
+    session: Session,
+    principal: Principal,
+    point_id: int,
+    *,
+    keep_values: bool,
+    source: str,
+    expected: str | None = None,
 ) -> None:
     """Takes the meter away. With `keep_values` the point and its history stay."""
     require(principal, MANAGE)
     with _writing(session):
         point = point_row(session, point_id)
+        _check_expected(_active(session, point), expected)
         name = point.name
         if keep_values:
             meter = _active(session, point)

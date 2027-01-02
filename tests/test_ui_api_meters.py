@@ -7,6 +7,7 @@ numbers and values are invented.
 """
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -263,3 +264,50 @@ def test_navigation_offers_the_page_only_to_administrators(
 
     assert "/meters" in paths(client_als([MANAGE]))
     assert "/meters" not in paths(client_als([READ]))
+
+
+def test_a_dialog_opened_on_another_meter_changes_nothing(
+    client_als: Als, home: House, session: Session, inbox: metering.MeterInbox
+) -> None:
+    """Someone else replaced the meter while the dialog was open."""
+    web = client_als([MANAGE, READ])
+    target = f"{URL}/points/{home.bath_point.id}"
+    ok(send(web, "POST", f"{target}/replace", {
+        "discovered_id": found(inbox, value="0"), "end_value": "101", "meter_number": BATH_NUMBER,
+    }))
+    stale = [
+        ("POST", f"{target}/remove", {"keep_values": False, "meter_number": BATH_NUMBER}),
+        ("POST", f"{target}/replace", {
+            "discovered_id": found(inbox, number="FFFF0002"), "end_value": "102",
+            "meter_number": BATH_NUMBER,
+        }),
+    ]
+    for method, url, body in stale:
+        response = send(web, method, url, body)
+        assert response.status_code == 409, response.text
+        assert "inzwischen" in response.json()["detail"]
+    assert point_meter(session, home.bath_point).external_id == FOUND_NUMBER
+
+
+def test_rename_and_room_change_only_what_they_name(client_als: Als, home: House) -> None:
+    web = client_als([MANAGE])
+    target = f"{URL}/points/{home.bath_point.id}"
+    renamed = point(ok(send(web, "PUT", target, {"name": "Bad neu"})), home.bath_point.id)
+    assert renamed["zone_id"] == home.bath.id and renamed["name"] == "Bad neu"
+    moved = point(ok(send(web, "PUT", target, {"zone_id": None})), home.bath_point.id)
+    assert moved["zone_id"] is None and moved["name"] == "Bad neu"
+
+
+def test_replacement_on_an_earlier_day_after_that_days_last_value(
+    client_als: Als, home: House, session: Session, inbox: metering.MeterInbox
+) -> None:
+    """The old meter reported in the afternoon; a day has no time of day to compare with."""
+    meter = point_meter(session, home.bath_point)
+    yesterday = (utcnow() - timedelta(days=1)).replace(hour=15, minute=0)
+    meter.last_at = yesterday
+    session.flush()
+    web = client_als([MANAGE, READ])
+    ok(send(web, "POST", f"{URL}/points/{home.bath_point.id}/replace", {
+        "discovered_id": found(inbox, value="0"), "end_value": "101",
+        "day": yesterday.date().isoformat(),
+    }))

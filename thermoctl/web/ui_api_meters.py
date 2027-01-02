@@ -53,7 +53,8 @@ class AdoptIn(BaseModel):
 
 
 class PointIn(BaseModel):
-    name: str
+    # Only what is sent changes: a dialog or a select must not write back an older value.
+    name: str | None = None
     zone_id: int | None = None
 
 
@@ -63,10 +64,13 @@ class ReplaceIn(BaseModel):
     start_value: str | None = None
     # The day of the replacement at the plant; empty or today means now.
     day: str | None = None
+    # The meter the dialog was opened on ("" for none).
+    meter_number: str | None = None
 
 
 class RemoveIn(BaseModel):
     keep_values: bool
+    meter_number: str | None = None
 
 
 class SettingsIn(BaseModel):
@@ -214,6 +218,7 @@ def update_point(
         with _errors():
             meter_management.update_point(
                 session, principal, point_id, name=body.name, zone_id=body.zone_id,
+                keep_zone="zone_id" not in body.model_fields_set,
                 inbox=inbox, source="web",
             )
     except RoomApiError as exc:
@@ -241,7 +246,8 @@ def _moment(session: Session, day: str | None) -> datetime | None:
         raise invalid_input(field="day", detail="Bitte ein Datum angeben.") from None
     if chosen == _today(session):
         return None
-    return datetime.combine(chosen, time(12), tzinfo=_zone_of_plant(session))
+    # The end of that day: the old meter's last value of the day lies before it.
+    return datetime.combine(chosen, time(23, 59, 59), tzinfo=_zone_of_plant(session))
 
 
 @router.post("/meters/points/{point_id}/replace")
@@ -257,7 +263,7 @@ def replace(
             session, principal, inbox, point_id,
             discovered_id=body.discovered_id, end_value=end_value,
             start_value=_decimal(body.start_value, "start_value"),
-            at=_moment(session, body.day), source="web",
+            at=_moment(session, body.day), source="web", expected=body.meter_number,
         )
     return _page(session, principal, inbox)
 
@@ -269,7 +275,8 @@ def remove(
     need(principal, "meter.manage")
     with _errors():
         meter_management.remove(
-            session, principal, point_id, keep_values=body.keep_values, source="web"
+            session, principal, point_id, keep_values=body.keep_values, source="web",
+            expected=body.meter_number,
         )
     return _page(session, principal, inbox)
 

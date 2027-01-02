@@ -47,9 +47,21 @@
   // A form somebody is typing in survives the refresh; `discard` takes the stored values.
   function take(next: MetersPage, discard = false) {
     if (discard || !form || !data || same(form, data.settings)) form = { ...next.settings };
+    dropStaleDialog(next);
     data = next;
     now = new Date();
     loadError = null;
+  }
+
+  // An open dialog belongs to the meter it was opened on. If that one was replaced or removed,
+  // or the values are no longer for this person, the dialog and its prefilled value go.
+  function dropStaleDialog(next: MetersPage) {
+    const d = dialog;
+    if (!d || d.type === 'adopt') return;
+    const current = next.points.find((p) => p.id === d.point.id);
+    if (current && current.meter_number === d.point.meter_number && current.values_visible === d.point.values_visible) return;
+    dialog = null;
+    notice = { tone: 'warn', text: 'Der Zähler wurde inzwischen geändert. Bitte prüfe ihn noch einmal.', where: 'page' };
   }
 
   async function load() {
@@ -120,13 +132,14 @@
         start_value: d.start.trim() || null,
       }), `Zähler übernommen: ${d.name.trim()}`, 'page');
     } else if (d.type === 'rename') {
-      void run('dialog', () => client.update(d.point.id, { name: d.name, zone_id: d.point.zone_id }), 'Name gespeichert.', `point-${d.point.id}`);
+      void run('dialog', () => client.update(d.point.id, { name: d.name }), 'Name gespeichert.', `point-${d.point.id}`);
     } else if (d.type === 'replace') {
       void run('dialog', () => client.replace(d.point.id, {
         discovered_id: d.found, end_value: d.end, start_value: d.start.trim() || null, day: d.day || null,
+        meter_number: d.point.meter_number ?? '',
       }), 'Tausch gespeichert.', `point-${d.point.id}`);
     } else {
-      void run('dialog', () => client.remove(d.point.id, d.keep),
+      void run('dialog', () => client.remove(d.point.id, d.keep, d.point.meter_number ?? ''),
         d.keep ? 'Zähler entfernt. Die Werte bleiben.' : 'Zähler und Werte gelöscht.',
         d.keep ? `point-${d.point.id}` : 'page');
     }
@@ -134,7 +147,7 @@
 
   async function move(point: MeterPoint, select: HTMLSelectElement) {
     const zone = select.value === '' ? null : Number(select.value);
-    const done = await run(`point-${point.id}`, () => client.update(point.id, { name: point.name, zone_id: zone }), 'Raum gespeichert.');
+    const done = await run(`point-${point.id}`, () => client.update(point.id, { zone_id: zone }), 'Raum gespeichert.');
     if (!done) select.value = String(point.zone_id ?? '');
   }
 
@@ -310,9 +323,11 @@
       {/if}
     </section>
 
-    <form class="{card} grid gap-3" onsubmit={saveSettings} data-testid="meter-settings">
+    <form class={card} onsubmit={saveSettings} data-testid="meter-settings">
+      <!-- Locked while saving: the answer replaces the form. -->
+      <fieldset class="m-0 grid min-w-0 gap-3 border-0 p-0" disabled={busy}>
       <h2 class="m-0 text-lg">Hinweise und Aufbewahrung</h2>
-      <ToggleRow id="meter-flow" label="Auf Wasser ohne Pause achten" bind:checked={form.flow_alert_enabled}
+      <ToggleRow id="meter-flow" label="Auf Wasser ohne Pause achten" bind:checked={form.flow_alert_enabled} disabled={busy}
         description="Läuft Wasser stundenlang ohne Pause, steht das beim Zähler. Eine Nachricht verschickt thermoctl dazu noch nicht." />
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="grid content-start gap-1"><span>Hinweis nach</span>
@@ -347,6 +362,7 @@
       </p>
       <div><Button class="min-h-11" type="submit" variant={dirty ? 'default' : 'outline'} disabled={busy || !dirty}>Vorgaben speichern</Button></div>
       {@render message('settings')}
+      </fieldset>
     </form>
   </div>
 {/if}

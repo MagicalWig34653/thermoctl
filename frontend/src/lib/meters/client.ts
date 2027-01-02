@@ -55,13 +55,13 @@ export function createMetersClient(api: Api) {
     adopt: (body: { discovered_id: string; name: string; zone_id: number | null; start_value: string | null }) =>
       api.post<MetersPage>(`${base}/adopt`, body),
     dismiss: (id: string) => api.post<MetersPage>(`${base}/discovered/${id}/dismiss`),
-    update: (id: number, body: { name: string; zone_id: number | null }) => api.put<MetersPage>(point(id), body),
+    update: (id: number, body: { name?: string; zone_id?: number | null }) => api.put<MetersPage>(point(id), body),
     replace: (
       id: number,
-      body: { discovered_id: string; end_value: string; start_value: string | null; day: string | null },
+      body: { discovered_id: string; end_value: string; start_value: string | null; day: string | null; meter_number: string },
     ) => api.post<MetersPage>(`${point(id)}/replace`, body),
-    remove: (id: number, keepValues: boolean) =>
-      api.post<MetersPage>(`${point(id)}/remove`, { keep_values: keepValues }),
+    remove: (id: number, keepValues: boolean, meterNumber: string) =>
+      api.post<MetersPage>(`${point(id)}/remove`, { keep_values: keepValues, meter_number: meterNumber }),
     settings: (body: MeterSettings) => api.put<MetersPage>(`${base}/settings`, body),
   };
 }
